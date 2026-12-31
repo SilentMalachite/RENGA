@@ -140,12 +140,12 @@ unity command test status --detail failures --caller plugin --skill unity-pipeli
 
 **Interfaces:** Cellの値等価、IFoodRandom、GameSnapshot、GameSessionのコンストラクターとSnapshot。
 
-- [ ] 以下のテストを記述し、未実装で失敗することを確認する。
+- [x] 以下のテストを記述し、未実装で失敗することを確認する。
   - NewGame_HasExpectedInitialState: 12×12、蛇(5,5),(4,5),(3,5)、東、餌1、固定0、得点0、消去0、ターン0、Playing。
   - Food_NeverOverlapsOccupiedCells: 全空き候補の先頭・末尾を選ばせ、盤面内かつ蛇と重複しないこと。
   - Snapshot_CannotMutateSession: 取得した状態を通じて内部の蛇・ブロックを変更できないこと。
   - Cell_ValueEquality: 同じ座標の値等価と辞書/集合の重複排除。
-- [ ] 最小実装。空き候補は以下の順で列挙する。SnakeはList<Cell>、BlocksはHashSet<Cell>等で管理し公開時に保護する。
+- [x] 最小実装。空き候補は以下の順で列挙する。SnakeはList<Cell>、BlocksはHashSet<Cell>等で管理し公開時に保護する。
 
 ```text
 for y = 0..11:
@@ -155,12 +155,12 @@ for y = 0..11:
 Food = freeCells[random.NextIndex(freeCells.Count)]
 ```
 
-- [ ] 上記テストを実行し全件成功させる。初期状態の3セル、餌1、成長・固定に必要な不変条件を確認する。
-- [ ] 差分レビュー・実績更新。許可があればコミット。
+- [x] 上記テストを実行し全件成功させる。初期状態の3セル、餌1、成長・固定に必要な不変条件を確認する。
+- [x] 差分レビュー・実績更新。許可があればコミット。
 
 **受入条件:** 新規ゲームの状態が再現可能で、UIなしで検証できる。
 
-**実績:** 未着手。
+**実績:** 2026-12-31 M0の健全性テストをGameSessionTestsに置換。実装前はIFoodRandom未定義（CS0246）でテストのコンパイルが失敗。実装後は再コンパイル成功、Edit Mode全4件成功。初期状態、空き141マスすべての選択順、スナップショットの変更防止、座標の値等価を確認。最終コンソールはエラー・警告とも0件。CoreのUnity非依存、変更範囲、.metaの対応をレビュー済み。
 
 ## M2 — 移動、成長、衝突
 
@@ -320,8 +320,8 @@ CodexでUnityプロジェクトのルートを開き、次のように依頼す�
 
 | マイルストーン | 状態 |
 |---|---|
-| M0 基盤 | 完了（確認待ち） |
-| M1 盤面・初期化 | 未着手 |
+| M0 基盤 | 完了（c20fa40） |
+| M1 盤面・初期化 | 完了（確認待ち） |
 | M2 移動・成長・衝突 | 未着手 |
 | M3 固定・列消去 | 未着手 |
 | M4 UI表示 | 未着手 |
