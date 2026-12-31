@@ -18,7 +18,13 @@
             <ui:VisualElement class="line stat"><ui:Label text="固定可能" /><ui:Label name="available" class="value" /></ui:VisualElement>
             <ui:VisualElement class="line status"><ui:VisualElement class="dot" /><ui:Label name="status" /></ui:VisualElement>
         </ui:VisualElement>
-        <ui:VisualElement name="board" />
+        <ui:VisualElement name="playfield">
+            <ui:VisualElement name="board" />
+            <ui:VisualElement name="combo-bar" class="line">
+                <ui:Label name="combo" />
+                <ui:Label name="combo-time" />
+            </ui:VisualElement>
+        </ui:VisualElement>
         <ui:VisualElement class="side">
             <ui:Label text="遊び方" class="heading" />
             <ui:Label text="尾やブロックがそろうと自動で消えます。縦は50点、横は100点。" class="guide" />

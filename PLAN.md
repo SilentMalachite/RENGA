@@ -13,7 +13,7 @@
 ## 全体制約
 
 - 12×6、初期蛇長3、餌2、四方向移動、ターン制（入力ごとに1操作）。末尾から固定する数を選び、頭から最低3マスを残す。
-- 移動・固定直後に頭から4マス目以降の尾と固定ブロックで横12マス・縦6マスのラインを同時消去。重力なし。餌10点、横h行・縦v列で(100×h＋50×v)×(h＋v)点。
+- 移動・固定直後に頭から4マス目以降の尾と固定ブロックで横12マス・縦6マスのラインを同時消去。重力なし。餌10点、横h行・縦v列で(100×h＋50×v)×(h＋v)点にコンボ倍率を掛ける。
 - 初版はスコアアタック。macOS先行、Windowsを意識。クラウド、広告、課金、ランキング、セーブ、時間制、音必須の演出を追加しない。
 - CoreはUnityEngine非依存。データと描画を分離。外部依存を増やさない。
 - 既存ゲームの固有素材・レベル等は持ち込まず、原創の幾何学的UIを実装する。
@@ -86,7 +86,7 @@ namespace Renga.Core
 
     // TurnResult: Outcome, Collision, ClearedLines, ScoreDelta (読み取り専用)
     // GameSnapshot: Width, Height, Snake (頭→尾), Blocks, Foods (IReadOnlyList<Cell>),
-    //   Heading, Score, ClearedLineCount, TurnCount, Status, Collision (読み取り専用)
+    //   Heading, Score, ClearedLineCount, TurnCount, ComboCount, ComboTurnsLeft, ComboMultiplier, Status, Collision (読み取り専用)
     // GameSession:
     //   public GameSession(IFoodRandom random)
     //   public GameSnapshot Snapshot { get; }
@@ -368,6 +368,16 @@ Edit Mode 30/30、Play Mode 11/11成功。Web再ビルドは16,681,036バイト�
 
 ---
 
+## M10 — 連続消去コンボ
+
+- [x] 移動と固定の得点処理を共通化。5ターン以内の再消去でライン得点に1→1.5→2→3→5倍を適用。5倍が上限。餌の得点は常に10点。
+- [x] 同時消去は1回。消去のない有効な5ターン経過で終了。盤面下にコンボ数・倍率・残りターンを表示。
+- [x] 期限の境界、倍率上限、同時消去、餌との合算、無効操作、再開、HUDを検証。Webビルド・Chrome確認と差分レビュー。
+
+**実績** 2026-12-31、Edit Mode 36/36、Play Mode 12/12成功。Webビルド16,706,697バイト。Unity、ビルド、Chrome 159で警告・エラー0件。Coreで6連続消去と5・6ターン目の倍率差を確認。Chromeで餌6個と縦1ラインで110点、1コンボ・残り5ターンの表示、再開取消で維持、再開確定で初期化を確認。2コンボ以上はCoreテストで検証。デスクトップ版は未ビルド。
+
+---
+
 ## 初版後に検討する機能（現時点では実装対象外）
 
 - ターンのUndo。
@@ -394,4 +404,5 @@ CodexでUnityプロジェクトのルートを開き、次のように依頼す�
 | M6 ビルド・検証 | ビルド済み・単体操作未確認（1542e7c） |
 | M7 Web版 | 完了（02ed4e5、警告修正 bf09298） |
 | M8 部分固定・プレビュー | 完了（0d837a1） |
-| M9 餌2個 | 完了（ユーザー確認済み） |
+| M9 餌2個 | 完了（078270a） |
+| M10 連続消去コンボ | 完了（ユーザー確認済み） |

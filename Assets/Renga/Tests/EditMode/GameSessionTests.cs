@@ -401,6 +401,72 @@ namespace Renga.Core.Tests
             return new GameSession(new FixedRandom(0), snake, Direction.North, new Cell(0, 5), blocks);
         }
 
+        private sealed class ComboFood : IFoodRandom
+        {
+            private int next;
+            // Keep one food at the far corner. Each clear frees another cell to the left.
+            public int NextIndex(int count) => next++ == 0 ? count - 1 : next;
+        }
+
+        private static GameSession ComboGame(IFoodRandom random, params int[] columns)
+        {
+            var blocks = new List<Cell>();
+            foreach (int x in columns)
+                for (int y = 1; y < 6; y++)
+                    blocks.Add(new Cell(x, y));
+            var snake = new[] { new Cell(3, 0), new Cell(2, 0), new Cell(1, 0) };
+            return new GameSession(random, snake, Direction.East, new Cell(4, 0), blocks);
+        }
+
+        [Test]
+        public void Combo_MultipliesLinesOnlyAndCapsAtFiveTimes()
+        {
+            var game = ComboGame(new ComboFood(), 1, 2, 3, 4, 5, 6);
+            int[] expected = { 60, 85, 110, 160, 260, 260 };
+            int total = 0;
+            for (int i = 0; i < expected.Length; i++)
+            {
+                var result = game.Move(Direction.East);
+                total += expected[i];
+                Assert.That(result.ScoreDelta, Is.EqualTo(expected[i]));
+                Assert.That(game.Snapshot.Score, Is.EqualTo(total));
+                Assert.That(game.Snapshot.ComboCount, Is.EqualTo(i + 1));
+                Assert.That(game.Snapshot.ComboTurnsLeft, Is.EqualTo(5));
+            }
+        }
+
+        [TestCase(5, 2, 85)]
+        [TestCase(6, 1, 60)]
+        public void Combo_ExpiresAfterFiveMisses(int gap, int expectedCombo, int points)
+        {
+            // The next food is at (4 + gap, 0), three cells ahead of the next column.
+            var game = ComboGame(new FixedRandom(gap), 1, 1 + gap);
+            game.Move(Direction.East);
+            AssertIgnored(game, Direction.West);
+            AssertDepositIgnored(game);
+            for (int i = 1; i < gap; i++)
+                game.Move(Direction.East);
+            Assert.That(game.Snapshot.ComboTurnsLeft, Is.EqualTo(6 - gap));
+            Assert.That(game.Snapshot.ComboCount, Is.EqualTo(gap == 5 ? 1 : 0));
+            var result = game.Move(Direction.East);
+            Assert.That(result.ScoreDelta, Is.EqualTo(points));
+            Assert.That(game.Snapshot.ComboCount, Is.EqualTo(expectedCombo));
+            Assert.That(game.Snapshot.ComboTurnsLeft, Is.EqualTo(5));
+        }
+
+        [Test]
+        public void Combo_DepositCostsOneTurnAndCollisionCostsNone()
+        {
+            var game = ComboGame(new FixedRandom(1), 1);
+            game.Move(Direction.East);
+            game.Move(Direction.East);
+            Assert.That(game.Deposit().Outcome, Is.EqualTo(TurnOutcome.Deposited));
+            Assert.That(game.Snapshot.ComboTurnsLeft, Is.EqualTo(3));
+            AssertCollision(game, Direction.South, CollisionReason.Boundary);
+            Assert.That(game.Snapshot.ComboTurnsLeft, Is.EqualTo(3));
+            Assert.That(game.Snapshot.ComboCount, Is.EqualTo(1));
+        }
+
         [Test]
         public void Clear_OneFullRow()
         {
@@ -469,6 +535,7 @@ namespace Renga.Core.Tests
             var result = game.Deposit();
 
             Assert.That(result.ScoreDelta, Is.EqualTo(300));
+            Assert.That(game.Snapshot.ComboCount, Is.EqualTo(1));
             Assert.That(result.ClearedLines, Is.EqualTo(2));
             Assert.That(game.Snapshot.Score, Is.EqualTo(300));
             Assert.That(game.Snapshot.ClearedLineCount, Is.EqualTo(2));

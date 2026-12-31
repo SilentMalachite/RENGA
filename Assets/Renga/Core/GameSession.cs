@@ -13,6 +13,7 @@ namespace Renga.Core
 
         private const int RetainedLength = 3;
         private const int FoodCount = 2;
+        private const int ComboWindow = 5;
         private readonly List<Cell> foods = new List<Cell>(FoodCount);
         private readonly IFoodRandom random;
         private readonly List<Cell> snake;
@@ -75,11 +76,7 @@ namespace Renga.Core
                 return new TurnResult(TurnOutcome.Ignored);
 
             FixTailFrom(snake.Count - count);
-            var (cleared, points) = ClearLines();
-            RefillFood();
-            Snapshot = new GameSnapshot(snake, blocks, foods, before.Heading,
-                before.Score + points, before.TurnCount + 1, clearedLineCount: before.ClearedLineCount + cleared);
-            return new TurnResult(TurnOutcome.Deposited, scoreDelta: points, clearedLines: cleared);
+            return FinishTurn(before.Heading, TurnOutcome.Deposited);
         }
 
         private void FixTailFrom(int index)
@@ -148,25 +145,35 @@ namespace Renga.Core
             if (!growing)
                 snake.RemoveAt(snake.Count - 1);
 
-            bool filled = growing && snake.Count + blocks.Count == BoardWidth * BoardHeight;
+            return FinishTurn(direction, growing ? TurnOutcome.Grew : TurnOutcome.Moved);
+        }
+
+        private TurnResult FinishTurn(Direction heading, TurnOutcome outcome)
+        {
+            var before = Snapshot;
+            bool filled = outcome == TurnOutcome.Grew && snake.Count + blocks.Count == BoardWidth * BoardHeight;
             var (cleared, linePoints) = filled ? (0, 0) : ClearLines();
             if (!filled)
                 RefillFood();
-            int points = linePoints + (growing ? 10 : 0);
-            var status = filled ? GameStatus.BoardFull : GameStatus.Playing;
-            Snapshot = new GameSnapshot(snake, blocks, foods, direction, before.Score + points,
-                before.TurnCount + 1, status, clearedLineCount: before.ClearedLineCount + cleared);
 
-            var outcome = growing ? TurnOutcome.Grew : TurnOutcome.Moved;
-            if (status == GameStatus.BoardFull)
-                outcome = TurnOutcome.BoardFilled;
-            return new TurnResult(outcome, scoreDelta: points, clearedLines: cleared);
+            // A clear on the last available turn still extends the combo.
+            int turnsLeft = cleared > 0 ? ComboWindow : Math.Max(0, before.ComboTurnsLeft - 1);
+            int combo = cleared > 0 ? before.ComboCount + 1 : turnsLeft > 0 ? before.ComboCount : 0;
+            int points = (int)(linePoints * GameSnapshot.MultiplierFor(combo));
+            if (outcome == TurnOutcome.Grew)
+                points += 10;
+
+            Snapshot = new GameSnapshot(snake, blocks, foods, heading, before.Score + points,
+                before.TurnCount + 1, filled ? GameStatus.BoardFull : GameStatus.Playing,
+                clearedLineCount: before.ClearedLineCount + cleared, comboCount: combo, comboTurnsLeft: turnsLeft);
+            return new TurnResult(filled ? TurnOutcome.BoardFilled : outcome, scoreDelta: points, clearedLines: cleared);
         }
 
         private TurnResult Collide(CollisionReason reason)
         {
             Snapshot = new GameSnapshot(snake, blocks, foods, Snapshot.Heading,
-                Snapshot.Score, Snapshot.TurnCount, GameStatus.GameOver, reason, Snapshot.ClearedLineCount);
+                Snapshot.Score, Snapshot.TurnCount, GameStatus.GameOver, reason, Snapshot.ClearedLineCount,
+                Snapshot.ComboCount, Snapshot.ComboTurnsLeft);
             return new TurnResult(TurnOutcome.Collision, reason);
         }
 

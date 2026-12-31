@@ -37,12 +37,25 @@ namespace Renga.Core
         public int Score { get; }
         public int ClearedLineCount { get; }
         public int TurnCount { get; }
+        public int ComboCount { get; }
+        public int ComboTurnsLeft { get; }
+        public float ComboMultiplier => MultiplierFor(ComboCount);
+
+        internal static float MultiplierFor(int count) => count switch
+        {
+            0 or 1 => 1f,
+            2 => 1.5f,
+            3 => 2f,
+            4 => 3f,
+            _ => 5f
+        };
         public GameStatus Status { get; }
         public CollisionReason Collision { get; }
 
         internal GameSnapshot(IEnumerable<Cell> snake, IEnumerable<Cell> blocks, IEnumerable<Cell> foods,
             Direction heading, int score = 0, int turnCount = 0, GameStatus status = GameStatus.Playing,
-            CollisionReason collision = CollisionReason.None, int clearedLineCount = 0)
+            CollisionReason collision = CollisionReason.None, int clearedLineCount = 0,
+            int comboCount = 0, int comboTurnsLeft = 0)
         {
             Snake = snake.ToList().AsReadOnly();
             Blocks = blocks.ToList().AsReadOnly();
@@ -50,6 +63,8 @@ namespace Renga.Core
             Heading = heading;
             Score = score;
             TurnCount = turnCount;
+            ComboCount = comboCount;
+            ComboTurnsLeft = comboTurnsLeft;
             ClearedLineCount = clearedLineCount;
             Status = status;
             Collision = collision;

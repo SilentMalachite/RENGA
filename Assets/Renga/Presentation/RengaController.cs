@@ -179,6 +179,12 @@ namespace Renga.Presentation
             board.Render(state, selectedTail);
             screen.EnableInClassList("selecting", IsSelectingTail);
             screen.Q<Label>("score").text = state.Score.ToString();
+            bool active = state.ComboTurnsLeft > 0;
+            screen.Q("combo-bar").EnableInClassList("active", active);
+            screen.Q<Label>("combo").text = active
+                ? $"{state.ComboCount}コンボ　×{state.ComboMultiplier:0.#}"
+                : "5ターン以内に続けて消すとコンボ";
+            screen.Q<Label>("combo-time").text = active ? $"残り {state.ComboTurnsLeft} ターン" : "";
             screen.Q<Label>("lines").text = state.ClearedLineCount.ToString();
             screen.Q<Label>("turns").text = state.TurnCount.ToString();
             screen.Q<Label>("length").text = state.Snake.Count.ToString();

@@ -62,6 +62,20 @@
     justify-content: center;
 }
 .inset { width: 58%; height: 58%; border-width: 2px; border-color: #934916; border-radius: 3px; }
+#playfield { flex-shrink: 0; }
+#combo-bar {
+    position: absolute;
+    top: 332px;
+    left: 42px;
+    right: 42px;
+    height: 48px;
+    justify-content: center;
+    border-radius: 10px;
+}
+#screen #combo { color: #45635b; font-size: 17px; }
+#combo-bar.active { background-color: var(--ink); justify-content: space-between; padding: 0 18px; }
+#screen #combo-bar.active #combo { color: #ffda8b; font-size: 21px; -unity-font-style: bold; }
+#screen #combo-time { color: var(--paper); }
 #board {
     width: 600px;
     height: 312px;

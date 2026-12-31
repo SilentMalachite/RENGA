@@ -213,6 +213,18 @@ namespace Renga.PlayMode.Tests
             Assert.That(root.Q<Label>("lines").text, Is.EqualTo("1"));
             Assert.That(root.Q<Label>("status").text, Does.Contain("1ライン消去"));
             Assert.That(root.Q<Label>("status").text, Does.Contain("50点"));
+            Assert.That(root.Q<Label>("combo").text, Is.EqualTo("1コンボ　×1"));
+            Assert.That(root.Q<Label>("combo-time").text, Is.EqualTo("残り 5 ターン"));
+            controller.OpenRestartConfirmation();
+            controller.CancelRestart();
+            Assert.That(controller.Snapshot.ComboTurnsLeft, Is.EqualTo(5));
+            controller.TryMove(Direction.South);
+            Assert.That(root.Q<Label>("combo-time").text, Is.EqualTo("残り 4 ターン"));
+            controller.OpenRestartConfirmation();
+            controller.ConfirmRestart();
+            Assert.That(controller.Snapshot.ComboCount, Is.Zero);
+            Assert.That(root.Q<Label>("combo-time").text, Is.Empty);
+            Assert.That(root.Q("combo-bar").ClassListContains("active"), Is.False);
         }
 
         [UnityTest]
