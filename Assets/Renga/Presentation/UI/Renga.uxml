@@ -21,14 +21,14 @@
         <ui:VisualElement name="board" />
         <ui:VisualElement class="side">
             <ui:Label text="遊び方" class="heading" />
-            <ui:Label text="尾とブロックがそろうと自動で消えます。縦は50点、横は100点。" class="guide" />
+            <ui:Label text="尾やブロックがそろうと自動で消えます。縦は50点、横は100点。" class="guide" />
             <ui:VisualElement class="line legend"><ui:VisualElement class="sample food" /><ui:Label text="餌   ＋10点" /></ui:VisualElement>
-            <ui:VisualElement class="line legend"><ui:VisualElement class="sample candidate"><ui:VisualElement class="stripe" /></ui:VisualElement><ui:Label text="尾（固定可能）" /></ui:VisualElement>
+            <ui:VisualElement class="line legend"><ui:VisualElement class="sample candidate"><ui:VisualElement class="stripe" /></ui:VisualElement><ui:Label text="尾（4マス目から）" /></ui:VisualElement>
             <ui:VisualElement class="line legend"><ui:VisualElement class="sample block" /><ui:Label text="固定ブロック" /></ui:VisualElement>
             <ui:Label text="操作" class="heading controls" />
             <ui:VisualElement class="line action"><ui:Label text="↑ ↓ ← →" class="key" /><ui:Label text="移動" /></ui:VisualElement>
             <ui:VisualElement class="line action"><ui:Label text="W A S D" class="key" /><ui:Label text="移動" /></ui:VisualElement>
-            <ui:VisualElement class="line action"><ui:Label text="Space" class="key" /><ui:Label text="固定" /></ui:VisualElement>
+            <ui:VisualElement class="line action"><ui:Label text="Space" class="key" /><ui:Label text="尾を固定" /></ui:VisualElement>
             <ui:VisualElement class="line action"><ui:Label text="R" class="key" /><ui:Label text="やり直し" /></ui:VisualElement>
         </ui:VisualElement>
         <ui:VisualElement name="overlay">
