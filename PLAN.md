@@ -12,7 +12,7 @@
 
 ## 全体制約
 
-- 12×6、初期蛇長3、餌1、四方向移動、ターン制（入力ごとに1操作）。末尾から固定する数を選び、頭から最低3マスを残す。
+- 12×6、初期蛇長3、餌2、四方向移動、ターン制（入力ごとに1操作）。末尾から固定する数を選び、頭から最低3マスを残す。
 - 移動・固定直後に頭から4マス目以降の尾と固定ブロックで横12マス・縦6マスのラインを同時消去。重力なし。餌10点、横h行・縦v列で(100×h＋50×v)×(h＋v)点。
 - 初版はスコアアタック。macOS先行、Windowsを意識。クラウド、広告、課金、ランキング、セーブ、時間制、音必須の演出を追加しない。
 - CoreはUnityEngine非依存。データと描画を分離。外部依存を増やさない。
@@ -85,7 +85,7 @@ namespace Renga.Core
     }
 
     // TurnResult: Outcome, Collision, ClearedLines, ScoreDelta (読み取り専用)
-    // GameSnapshot: Width, Height, Snake (頭→尾), Blocks, Food (Cell?),
+    // GameSnapshot: Width, Height, Snake (頭→尾), Blocks, Foods (IReadOnlyList<Cell>),
     //   Heading, Score, ClearedLineCount, TurnCount, Status, Collision (読み取り専用)
     // GameSession:
     //   public GameSession(IFoodRandom random)
@@ -141,7 +141,7 @@ unity command test status --detail failures --caller plugin --skill unity-pipeli
 **Interfaces:** Cellの値等価、IFoodRandom、GameSnapshot、GameSessionのコンストラクターとSnapshot。
 
 - [x] 以下のテストを記述し、未実装で失敗することを確認する。
-  - NewGame_HasExpectedInitialState: 12×6、蛇(5,2),(4,2),(3,2)、東、餌1、固定0、得点0、消去0、ターン0、Playing。
+  - NewGame_HasExpectedInitialState: 12×6、蛇(5,2),(4,2),(3,2)、東、餌2、固定0、得点0、消去0、ターン0、Playing。
   - Food_NeverOverlapsOccupiedCells: 空き69マスを順番に選ばせ、盤面内かつ蛇と重複しないこと。
   - Snapshot_CannotMutateSession: 取得した状態を通じて内部の蛇・ブロックを変更できないこと。
   - Cell_ValueEquality: 同じ座標の値等価と辞書/集合の重複排除。
@@ -150,12 +150,15 @@ unity command test status --detail failures --caller plugin --skill unity-pipeli
 ```text
 for y = 0..5:
   for x = 0..11:
-    if (x,y) is neither Snake nor Blocks:
+    if (x,y) is not in Snake, Blocks or Foods:
       add to freeCells
-Food = freeCells[random.NextIndex(freeCells.Count)]
+while Foods.Count < 2 and freeCells.Count > 0:
+  index = random.NextIndex(freeCells.Count)
+  add freeCells[index] to Foods
+  remove freeCells[index] from freeCells
 ```
 
-- [x] 上記テストを実行し全件成功させる。初期状態の3セル、餌1、成長・固定に必要な不変条件を確認する。
+- [x] 上記テストを実行し全件成功させる。初期状態の3セル、餌2、成長・固定に必要な不変条件を確認する。
 - [x] 差分レビュー・実績更新。許可があればコミット。
 
 **受入条件:** 新規ゲームの状態が再現可能で、UIなしで検証できる。
@@ -355,6 +358,16 @@ Edit Mode 30/30、Play Mode 11/11成功。Web再ビルドは16,681,036バイト�
 
 ---
 
+## M9 — 餌を2個配置
+
+- [x] 初期化・再開時に重複のない餌2個を配置し、盤面に表示。どちらも10点、成長は1マス。
+- [x] 食べなかった餌は移動させず、消去後に不足分のみ補充。残り1マスでは餌1個で続行し、満杯時は従来どおりクリア。
+- [x] Edit Mode・Play Mode、Webビルド、Chromeでの取得・補充・部分固定・再開と差分レビュー。
+
+**実績** 2026-12-31、Edit Mode 32/32、Play Mode 12/12成功。Webビルド16,704,701バイト。Unity・ビルド・Chrome 159の警告とエラーは0件。Chromeで餌を3回取得し、もう1個の位置保持と補充、部分固定、取消、再開後の2個表示を確認。初回は検証スクリプトが固定ブロックを餌と誤認したため、餌の色で判定して再実行し成功。満杯判定はCoreで検証。デスクトップ版は未ビルド。
+
+---
+
 ## 初版後に検討する機能（現時点では実装対象外）
 
 - ターンのUndo。
@@ -379,5 +392,6 @@ CodexでUnityプロジェクトのルートを開き、次のように依頼す�
 | M4 UI表示 | 完了（47c0902） |
 | M5 入力・終了・再開 | 完了（288752a） |
 | M6 ビルド・検証 | ビルド済み・単体操作未確認（1542e7c） |
-| M7 Web版 | 完了（Chromeでローカル検証済み・ユーザー確認済み） |
-| M8 部分固定・プレビュー | 完了（ユーザー確認済み） |
+| M7 Web版 | 完了（02ed4e5、警告修正 bf09298） |
+| M8 部分固定・プレビュー | 完了（0d837a1） |
+| M9 餌2個 | 完了（ユーザー確認済み） |

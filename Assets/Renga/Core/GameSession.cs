@@ -12,6 +12,8 @@ namespace Renga.Core
         internal const int BoardHeight = 6;
 
         private const int RetainedLength = 3;
+        private const int FoodCount = 2;
+        private readonly List<Cell> foods = new List<Cell>(FoodCount);
         private readonly IFoodRandom random;
         private readonly List<Cell> snake;
         private readonly HashSet<Cell> blocks;
@@ -22,7 +24,8 @@ namespace Renga.Core
             this.random = random ?? throw new ArgumentNullException(nameof(random));
             snake = new List<Cell> { new Cell(5, 2), new Cell(4, 2), new Cell(3, 2) };
             blocks = new HashSet<Cell>();
-            Snapshot = new GameSnapshot(snake, blocks, ChooseFood(), Direction.East);
+            RefillFood();
+            Snapshot = new GameSnapshot(snake, blocks, foods, Direction.East);
         }
 
         internal GameSession(IFoodRandom random, IEnumerable<Cell> snake, Direction heading, Cell food,
@@ -56,7 +59,9 @@ namespace Renga.Core
 
             if (!InBounds(food) || occupied.Contains(food))
                 throw new ArgumentException("Invalid food.", nameof(food));
-            Snapshot = new GameSnapshot(this.snake, this.blocks, food, heading);
+            foods.Add(food);
+            RefillFood();
+            Snapshot = new GameSnapshot(this.snake, this.blocks, foods, heading);
         }
 
         public int AvailableTail => snake.Count - RetainedLength;
@@ -71,7 +76,8 @@ namespace Renga.Core
 
             FixTailFrom(snake.Count - count);
             var (cleared, points) = ClearLines();
-            Snapshot = new GameSnapshot(snake, blocks, before.Food, before.Heading,
+            RefillFood();
+            Snapshot = new GameSnapshot(snake, blocks, foods, before.Heading,
                 before.Score + points, before.TurnCount + 1, clearedLineCount: before.ClearedLineCount + cleared);
             return new TurnResult(TurnOutcome.Deposited, scoreDelta: points, clearedLines: cleared);
         }
@@ -130,24 +136,25 @@ namespace Renga.Core
             if (target.Equals(snake[1]))
                 return new TurnResult(TurnOutcome.Ignored);
 
-            bool growing = before.Food.HasValue && target.Equals(before.Food.Value);
             if (!InBounds(target))
                 return Collide(CollisionReason.Boundary);
             if (blocks.Contains(target))
                 return Collide(CollisionReason.Block);
-            if (snake.Contains(target) && (growing || !target.Equals(snake[snake.Count - 1])))
+            if (snake.Contains(target) && !target.Equals(snake[snake.Count - 1]))
                 return Collide(CollisionReason.Body);
 
+            bool growing = foods.Remove(target);
             snake.Insert(0, target);
             if (!growing)
                 snake.RemoveAt(snake.Count - 1);
 
             bool filled = growing && snake.Count + blocks.Count == BoardWidth * BoardHeight;
             var (cleared, linePoints) = filled ? (0, 0) : ClearLines();
-            var food = growing ? ChooseFood() : before.Food;
+            if (!filled)
+                RefillFood();
             int points = linePoints + (growing ? 10 : 0);
-            var status = food.HasValue ? GameStatus.Playing : GameStatus.BoardFull;
-            Snapshot = new GameSnapshot(snake, blocks, food, direction, before.Score + points,
+            var status = filled ? GameStatus.BoardFull : GameStatus.Playing;
+            Snapshot = new GameSnapshot(snake, blocks, foods, direction, before.Score + points,
                 before.TurnCount + 1, status, clearedLineCount: before.ClearedLineCount + cleared);
 
             var outcome = growing ? TurnOutcome.Grew : TurnOutcome.Moved;
@@ -158,7 +165,7 @@ namespace Renga.Core
 
         private TurnResult Collide(CollisionReason reason)
         {
-            Snapshot = new GameSnapshot(snake, blocks, Snapshot.Food, Snapshot.Heading,
+            Snapshot = new GameSnapshot(snake, blocks, foods, Snapshot.Heading,
                 Snapshot.Score, Snapshot.TurnCount, GameStatus.GameOver, reason, Snapshot.ClearedLineCount);
             return new TurnResult(TurnOutcome.Collision, reason);
         }
@@ -175,20 +182,28 @@ namespace Renga.Core
         private static bool InBounds(Cell cell) =>
             cell.X >= 0 && cell.X < BoardWidth && cell.Y >= 0 && cell.Y < BoardHeight;
 
-        private Cell? ChooseFood()
+        private void RefillFood()
         {
+            if (foods.Count == FoodCount)
+                return;
+
             var freeCells = new List<Cell>(BoardWidth * BoardHeight - snake.Count - blocks.Count);
             for (int y = 0; y < BoardHeight; y++)
             {
                 for (int x = 0; x < BoardWidth; x++)
                 {
                     var cell = new Cell(x, y);
-                    if (!snake.Contains(cell) && !blocks.Contains(cell))
+                    if (!snake.Contains(cell) && !blocks.Contains(cell) && !foods.Contains(cell))
                         freeCells.Add(cell);
                 }
             }
 
-            return freeCells.Count == 0 ? (Cell?)null : freeCells[random.NextIndex(freeCells.Count)];
+            while (foods.Count < FoodCount && freeCells.Count > 0)
+            {
+                int index = random.NextIndex(freeCells.Count);
+                foods.Add(freeCells[index]);
+                freeCells.RemoveAt(index);
+            }
         }
     }
 }

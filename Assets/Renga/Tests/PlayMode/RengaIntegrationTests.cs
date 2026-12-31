@@ -43,7 +43,7 @@ namespace Renga.PlayMode.Tests
             Assert.That(cell.width, Is.EqualTo(cell.height).Within(1));
             Assert.That(board.Query(className: "head").ToList().Count, Is.EqualTo(1));
             Assert.That(board.Query(className: "body").ToList().Count, Is.EqualTo(2));
-            Assert.That(board.Query(className: "food").ToList().Count, Is.EqualTo(1));
+            Assert.That(board.Query(className: "food").ToList().Count, Is.EqualTo(2));
         }
 
         [Test]
@@ -83,8 +83,8 @@ namespace Renga.PlayMode.Tests
             Assert.That(board[3][5].Q(className: "head").ClassListContains("east"), Is.True);
             Assert.That(board[3][4].Q(className: "body"), Is.Not.Null);
             Assert.That(board[3][3].Q(className: "body"), Is.Not.Null);
-            var food = controller.Snapshot.Food.Value;
-            Assert.That(board[5 - food.Y][food.X].Q(className: "food"), Is.Not.Null);
+            foreach (var food in controller.Snapshot.Foods)
+                Assert.That(board[5 - food.Y][food.X].Q(className: "food"), Is.Not.Null);
         }
 
         private sealed class FoodAhead : IFoodRandom
@@ -115,7 +115,11 @@ namespace Renga.PlayMode.Tests
             controller.StartGame(new FoodAhead());
             controller.TryDeposit();
             Assert.That(root.Q<Label>("status").text, Does.Contain("長さ4"));
+            Assert.That(board[3][6].Q(className: "food"), Is.Not.Null);
             controller.TryMove(Direction.East);
+            Assert.That(board[5][0].Q(className: "food"), Is.Not.Null);
+            Assert.That(board[5][1].Q(className: "food"), Is.Not.Null);
+            Assert.That(board[3][6].Q(className: "food"), Is.Null);
             Assert.That(board[3][6].Q(className: "head"), Is.Not.Null);
             Assert.That(board[3][3].Q(className: "candidate"), Is.Not.Null);
             Assert.That(root.Q<Label>("turns").text, Is.EqualTo("1"));
@@ -181,8 +185,8 @@ namespace Renga.PlayMode.Tests
 
         private sealed class ColumnFood : IFoodRandom
         {
-            // Free-cell indices for (6,1)..(6,5), (7,5), then (0,0).
-            private readonly int[] indices = { 18, 26, 37, 48, 59, 59, 0 };
+            // Keep the second food at (11,5) while collecting (6,1)..(6,5) and (7,5).
+            private readonly int[] indices = { 18, 67, 26, 37, 48, 59, 59, 0 };
             private int next;
             public int NextIndex(int count) => indices[next++];
         }
@@ -238,6 +242,7 @@ namespace Renga.PlayMode.Tests
             controller.OpenRestartConfirmation();
             controller.ConfirmRestart();
             Assert.That(controller.IsConfirmingRestart, Is.False);
+            Assert.That(board.Query(className: "food").ToList().Count, Is.EqualTo(2));
             Assert.That(controller.Snapshot.Status, Is.EqualTo(GameStatus.Playing));
             Assert.That(controller.Snapshot.Blocks, Is.Empty);
             Assert.That(board.Q(className: "block"), Is.Null);

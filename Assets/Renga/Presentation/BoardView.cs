@@ -23,7 +23,7 @@ namespace Renga.Presentation
             }
             foreach (var block in snapshot.Blocks)
                 Mark(block, "block");
-            if (snapshot.Food is Cell food)
+            foreach (var food in snapshot.Foods)
                 Mark(food, "food");
 
             for (int i = 1; i < snapshot.Snake.Count; i++)

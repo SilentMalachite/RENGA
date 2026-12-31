@@ -32,7 +32,7 @@ namespace Renga.Core
         public int Height => GameSession.BoardHeight;
         public IReadOnlyList<Cell> Snake { get; }
         public IReadOnlyCollection<Cell> Blocks { get; }
-        public Cell? Food { get; }
+        public IReadOnlyList<Cell> Foods { get; }
         public Direction Heading { get; }
         public int Score { get; }
         public int ClearedLineCount { get; }
@@ -40,13 +40,13 @@ namespace Renga.Core
         public GameStatus Status { get; }
         public CollisionReason Collision { get; }
 
-        internal GameSnapshot(IEnumerable<Cell> snake, IEnumerable<Cell> blocks, Cell? food,
+        internal GameSnapshot(IEnumerable<Cell> snake, IEnumerable<Cell> blocks, IEnumerable<Cell> foods,
             Direction heading, int score = 0, int turnCount = 0, GameStatus status = GameStatus.Playing,
             CollisionReason collision = CollisionReason.None, int clearedLineCount = 0)
         {
             Snake = snake.ToList().AsReadOnly();
             Blocks = blocks.ToList().AsReadOnly();
-            Food = food;
+            Foods = foods.ToList().AsReadOnly();
             Heading = heading;
             Score = score;
             TurnCount = turnCount;
