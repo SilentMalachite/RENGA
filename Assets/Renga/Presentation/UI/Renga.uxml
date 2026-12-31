@@ -12,7 +12,7 @@
             </ui:VisualElement>
             <ui:Label text="得点" class="caption" />
             <ui:Label name="score" class="score" />
-            <ui:VisualElement class="line stat"><ui:Label text="消去行数" /><ui:Label name="rows" class="value" /></ui:VisualElement>
+            <ui:VisualElement class="line stat"><ui:Label text="消去ライン数" /><ui:Label name="lines" class="value" /></ui:VisualElement>
             <ui:VisualElement class="line stat"><ui:Label text="ターン" /><ui:Label name="turns" class="value" /></ui:VisualElement>
             <ui:VisualElement class="line stat"><ui:Label text="蛇の長さ" /><ui:Label name="length" class="value" /></ui:VisualElement>
             <ui:VisualElement class="line stat"><ui:Label text="固定可能" /><ui:Label name="available" class="value" /></ui:VisualElement>
@@ -21,15 +21,22 @@
         <ui:VisualElement name="board" />
         <ui:VisualElement class="side">
             <ui:Label text="遊び方" class="heading" />
-            <ui:Label text="餌を食べて伸びた尾を固定し、横一列を埋めて消そう。" class="guide" />
+            <ui:Label text="尾とブロックがそろうと自動で消えます。縦は50点、横は100点。" class="guide" />
             <ui:VisualElement class="line legend"><ui:VisualElement class="sample food" /><ui:Label text="餌   ＋10点" /></ui:VisualElement>
-            <ui:VisualElement class="line legend"><ui:VisualElement class="sample candidate"><ui:VisualElement class="stripe" /></ui:VisualElement><ui:Label text="固定候補" /></ui:VisualElement>
+            <ui:VisualElement class="line legend"><ui:VisualElement class="sample candidate"><ui:VisualElement class="stripe" /></ui:VisualElement><ui:Label text="尾（固定可能）" /></ui:VisualElement>
             <ui:VisualElement class="line legend"><ui:VisualElement class="sample block" /><ui:Label text="固定ブロック" /></ui:VisualElement>
             <ui:Label text="操作" class="heading controls" />
             <ui:VisualElement class="line action"><ui:Label text="↑ ↓ ← →" class="key" /><ui:Label text="移動" /></ui:VisualElement>
             <ui:VisualElement class="line action"><ui:Label text="W A S D" class="key" /><ui:Label text="移動" /></ui:VisualElement>
             <ui:VisualElement class="line action"><ui:Label text="Space" class="key" /><ui:Label text="固定" /></ui:VisualElement>
             <ui:VisualElement class="line action"><ui:Label text="R" class="key" /><ui:Label text="やり直し" /></ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement name="overlay">
+            <ui:VisualElement name="dialog">
+                <ui:Label name="dialog-title" />
+                <ui:Label name="dialog-detail" />
+                <ui:Label name="dialog-keys" />
+            </ui:VisualElement>
         </ui:VisualElement>
     </ui:VisualElement>
 </ui:UXML>

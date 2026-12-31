@@ -9,8 +9,9 @@ namespace Renga.Core
     public sealed class GameSession
     {
         internal const int BoardWidth = 12;
-        internal const int BoardHeight = 12;
+        internal const int BoardHeight = 6;
 
+        private const int RetainedLength = 3;
         private readonly IFoodRandom random;
         private readonly List<Cell> snake;
         private readonly HashSet<Cell> blocks;
@@ -19,7 +20,7 @@ namespace Renga.Core
         public GameSession(IFoodRandom random)
         {
             this.random = random ?? throw new ArgumentNullException(nameof(random));
-            snake = new List<Cell> { new Cell(5, 5), new Cell(4, 5), new Cell(3, 5) };
+            snake = new List<Cell> { new Cell(5, 2), new Cell(4, 2), new Cell(3, 2) };
             blocks = new HashSet<Cell>();
             Snapshot = new GameSnapshot(snake, blocks, ChooseFood(), Direction.East);
         }
@@ -60,32 +61,58 @@ namespace Renga.Core
 
         public TurnResult Deposit()
         {
-            const int retainedLength = 3;
             var before = Snapshot;
-            if (before.Status != GameStatus.Playing || snake.Count <= retainedLength)
+            if (before.Status != GameStatus.Playing || snake.Count <= RetainedLength)
                 return new TurnResult(TurnOutcome.Ignored);
 
-            for (int i = retainedLength; i < snake.Count; i++)
+            FixTailFrom(RetainedLength);
+            var (cleared, points) = ClearLines();
+            Snapshot = new GameSnapshot(snake, blocks, before.Food, before.Heading,
+                before.Score + points, before.TurnCount + 1, clearedLineCount: before.ClearedLineCount + cleared);
+            return new TurnResult(TurnOutcome.Deposited, scoreDelta: points, clearedLines: cleared);
+        }
+
+        private void FixTailFrom(int index)
+        {
+            for (int i = index; i < snake.Count; i++)
                 blocks.Add(snake[i]);
-            snake.RemoveRange(retainedLength, snake.Count - retainedLength);
+            snake.RemoveRange(index, snake.Count - index);
+        }
+
+        private (int lines, int points) ClearLines()
+        {
+            if (blocks.Count + snake.Count - RetainedLength < BoardHeight)
+                return (0, 0);
 
             var rowCounts = new int[BoardHeight];
-            foreach (var block in blocks)
-                rowCounts[block.Y]++;
-
-            int cleared = 0;
-            for (int y = 0; y < BoardHeight; y++)
+            var columnCounts = new int[BoardWidth];
+            int rows = 0;
+            int columns = 0;
+            void Count(Cell cell)
             {
-                if (rowCounts[y] == BoardWidth)
-                    cleared++;
+                if (++rowCounts[cell.Y] == BoardWidth)
+                    rows++;
+                if (++columnCounts[cell.X] == BoardHeight)
+                    columns++;
             }
-            if (cleared > 0)
-                blocks.RemoveWhere(block => rowCounts[block.Y] == BoardWidth);
 
-            int points = 100 * cleared * cleared;
-            Snapshot = new GameSnapshot(snake, blocks, before.Food, before.Heading,
-                before.Score + points, before.TurnCount + 1, clearedRowCount: before.ClearedRowCount + cleared);
-            return new TurnResult(TurnOutcome.Deposited, scoreDelta: points, clearedRows: cleared);
+            foreach (var block in blocks)
+                Count(block);
+            for (int i = RetainedLength; i < snake.Count; i++)
+                Count(snake[i]);
+
+            int cleared = rows + columns;
+            if (cleared == 0)
+                return (0, 0);
+
+            bool OnLine(Cell cell) => rowCounts[cell.Y] == BoardWidth || columnCounts[cell.X] == BoardHeight;
+
+            // Keep the connected prefix. Remove all completed lines from the suffix and blocks together.
+            int cut = snake.FindIndex(RetainedLength, OnLine);
+            if (cut >= 0)
+                FixTailFrom(cut);
+            blocks.RemoveWhere(OnLine);
+            return (cleared, (100 * rows + 50 * columns) * cleared);
         }
 
         public TurnResult Move(Direction direction)
@@ -111,22 +138,24 @@ namespace Renga.Core
             if (!growing)
                 snake.RemoveAt(snake.Count - 1);
 
+            bool filled = growing && snake.Count + blocks.Count == BoardWidth * BoardHeight;
+            var (cleared, linePoints) = filled ? (0, 0) : ClearLines();
             var food = growing ? ChooseFood() : before.Food;
-            int points = growing ? 10 : 0;
+            int points = linePoints + (growing ? 10 : 0);
             var status = food.HasValue ? GameStatus.Playing : GameStatus.BoardFull;
             Snapshot = new GameSnapshot(snake, blocks, food, direction, before.Score + points,
-                before.TurnCount + 1, status, clearedRowCount: before.ClearedRowCount);
+                before.TurnCount + 1, status, clearedLineCount: before.ClearedLineCount + cleared);
 
             var outcome = growing ? TurnOutcome.Grew : TurnOutcome.Moved;
             if (status == GameStatus.BoardFull)
                 outcome = TurnOutcome.BoardFilled;
-            return new TurnResult(outcome, scoreDelta: points);
+            return new TurnResult(outcome, scoreDelta: points, clearedLines: cleared);
         }
 
         private TurnResult Collide(CollisionReason reason)
         {
             Snapshot = new GameSnapshot(snake, blocks, Snapshot.Food, Snapshot.Heading,
-                Snapshot.Score, Snapshot.TurnCount, GameStatus.GameOver, reason, Snapshot.ClearedRowCount);
+                Snapshot.Score, Snapshot.TurnCount, GameStatus.GameOver, reason, Snapshot.ClearedLineCount);
             return new TurnResult(TurnOutcome.Collision, reason);
         }
 

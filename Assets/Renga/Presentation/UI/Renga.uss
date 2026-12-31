@@ -52,7 +52,7 @@
 }
 #board {
     width: 600px;
-    height: 600px;
+    height: 312px;
     flex-shrink: 0;
     margin: 0 42px;
     background-color: #c6d1bf;
@@ -78,3 +78,34 @@
 .stripe { width: 18%; height: 95%; rotate: 40deg; background-color: var(--green); }
 .piece.food { width: 64%; height: 64%; top: 18%; left: 18%; }
 .food { background-color: var(--red); border-radius: 40px; border-bottom-width: 4px; border-bottom-color: #ac372b; }
+#status { font-size: 16px; flex-shrink: 1; white-space: normal; }
+#overlay {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    visibility: hidden;
+    background-color: rgba(10, 39, 32, 0.42);
+    align-items: center;
+    justify-content: center;
+}
+#dialog {
+    width: 464px;
+    padding: 32px;
+    align-items: center;
+    background-color: var(--paper);
+    border-width: 3px;
+    border-bottom-width: 7px;
+    border-color: var(--ink);
+    border-radius: 18px;
+}
+#dialog-title { font-size: 32px; -unity-font-style: bold; }
+#screen #dialog-detail { margin-top: 14px; }
+#screen #dialog-keys {
+    margin-top: 26px;
+    padding: 13px 22px;
+    border-radius: 9px;
+    background-color: var(--ink);
+    color: var(--paper);
+}

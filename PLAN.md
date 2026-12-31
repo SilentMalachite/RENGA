@@ -2,7 +2,7 @@
 
 > 実装担当者へ：AGENTS.mdを先に読み、各タスクをチェックボックスで追跡する。利用可能なら superpowers:executing-plans を使用し、タスク単位でテスト・差分レビューを行う。サブエージェントはユーザーが許可した場合のみ使用する。
 
-**Goal:** 蛇の胴体を固定ブロックに変え、横一列を消して得点を稼ぐオリジナルのターン制2DゲームRENGAの初版を完成させる。
+**Goal:** 伸びた尾と固定ブロックで縦横のラインを消して得点を稼ぐオリジナルのターン制2DゲームRENGAの初版を完成させる。
 
 **Architecture:** Unity非依存のCoreに盤面・ルール・得点を閉じ込め、Unity側の入力・UIはCoreへコマンドを渡して状態を描画する。Coreの決定論的テストを先に整え、UIとEditorの検証を後から積み上げる。
 
@@ -12,8 +12,8 @@
 
 ## 全体制約
 
-- 12×12、初期蛇長3、餌1、四方向移動、ターン制（入力ごとに1操作）。固定後に頭から3マスを残す。
-- 横一列の固定ブロックを同時消去。重力なし。餌10点、n行同時消去100×n²点。
+- 12×6、初期蛇長3、餌1、四方向移動、ターン制（入力ごとに1操作）。固定後に頭から3マスを残す。
+- 移動・固定直後に頭から4マス目以降の尾と固定ブロックで横12マス・縦6マスのラインを同時消去。重力なし。餌10点、横h行・縦v列で(100×h＋50×v)×(h＋v)点。
 - 初版はスコアアタック。macOS先行、Windowsを意識。クラウド、広告、課金、ランキング、セーブ、時間制、音必須の演出を追加しない。
 - CoreはUnityEngine非依存。データと描画を分離。外部依存を増やさない。
 - 既存ゲームの固有素材・レベル等は持ち込まず、原創の幾何学的UIを実装する。
@@ -84,9 +84,9 @@ namespace Renga.Core
         int NextIndex(int count); // 0 <= 戻り値 < count。count > 0の場合のみ呼ぶ
     }
 
-    // TurnResult: Outcome, Collision, ClearedRows, ScoreDelta (読み取り専用)
+    // TurnResult: Outcome, Collision, ClearedLines, ScoreDelta (読み取り専用)
     // GameSnapshot: Width, Height, Snake (頭→尾), Blocks, Food (Cell?),
-    //   Heading, Score, ClearedRowCount, TurnCount, Status, Collision (読み取り専用)
+    //   Heading, Score, ClearedLineCount, TurnCount, Status, Collision (読み取り専用)
     // GameSession:
     //   public GameSession(IFoodRandom random)
     //   public GameSnapshot Snapshot { get; }
@@ -141,14 +141,14 @@ unity command test status --detail failures --caller plugin --skill unity-pipeli
 **Interfaces:** Cellの値等価、IFoodRandom、GameSnapshot、GameSessionのコンストラクターとSnapshot。
 
 - [x] 以下のテストを記述し、未実装で失敗することを確認する。
-  - NewGame_HasExpectedInitialState: 12×12、蛇(5,5),(4,5),(3,5)、東、餌1、固定0、得点0、消去0、ターン0、Playing。
-  - Food_NeverOverlapsOccupiedCells: 全空き候補の先頭・末尾を選ばせ、盤面内かつ蛇と重複しないこと。
+  - NewGame_HasExpectedInitialState: 12×6、蛇(5,2),(4,2),(3,2)、東、餌1、固定0、得点0、消去0、ターン0、Playing。
+  - Food_NeverOverlapsOccupiedCells: 空き69マスを順番に選ばせ、盤面内かつ蛇と重複しないこと。
   - Snapshot_CannotMutateSession: 取得した状態を通じて内部の蛇・ブロックを変更できないこと。
   - Cell_ValueEquality: 同じ座標の値等価と辞書/集合の重複排除。
 - [x] 最小実装。空き候補は以下の順で列挙する。SnakeはList<Cell>、BlocksはHashSet<Cell>等で管理し公開時に保護する。
 
 ```text
-for y = 0..11:
+for y = 0..5:
   for x = 0..11:
     if (x,y) is neither Snake nor Blocks:
       add to freeCells
@@ -160,7 +160,7 @@ Food = freeCells[random.NextIndex(freeCells.Count)]
 
 **受入条件:** 新規ゲームの状態が再現可能で、UIなしで検証できる。
 
-**実績:** 2026-12-31 M0の健全性テストをGameSessionTestsに置換。実装前はIFoodRandom未定義（CS0246）でテストのコンパイルが失敗。実装後は再コンパイル成功、Edit Mode全4件成功。初期状態、空き141マスすべての選択順、スナップショットの変更防止、座標の値等価を確認。最終コンソールはエラー・警告とも0件。CoreのUnity非依存、変更範囲、.metaの対応をレビュー済み。
+**実績:** 2026-12-31 M0の健全性テストをGameSessionTestsに置換。実装前はIFoodRandom未定義（CS0246）でテストのコンパイルが失敗。実装後は再コンパイル成功、Edit Mode全4件成功。初期状態、変更前の空き141マスすべての選択順、スナップショットの変更防止、座標の値等価を確認。最終コンソールはエラー・警告とも0件。CoreのUnity非依存、変更範囲、.metaの対応をレビュー済み。
 
 ## M2 — 移動、成長、衝突
 
@@ -172,13 +172,13 @@ Food = freeCells[random.NextIndex(freeCells.Count)]
 
 | テスト | 事前状態 / 操作 | 期待 |
 |---|---|---|
-| Move_UpdatesSnakeAndTurn | 初期状態、餌は進行先以外、東 | 頭(6,5)、尾(4,5)、長3、ターン1 |
+| Move_UpdatesSnakeAndTurn | 初期状態、餌は進行先以外、東 | 頭(6,2)、尾(4,2)、長3、ターン1 |
 | Move_RejectsReverse | 初期状態、西 | Ignored、全状態不変 |
-| Food_GrowsAndScores | 餌(6,5)、東 | 長4、+10点、ターン1、空きへ新しい餌 |
-| Collision_Boundary | 頭(11,5)、東 | GameOver、Boundary、盤面・ターン・向き・得点保持 |
-| Collision_Block | 初期頭の北(5,6)に固定ブロック、北 | GameOver、Block、移動なし |
-| Collision_Body | 蛇[(5,5),(5,4),(4,4),(4,5),(4,6)]、北向きで西 | GameOver、Body |
-| Move_AllowsVacatingTail | 蛇[(5,5),(5,4),(4,4),(4,5)]、北向き、西、餌は別 | 頭(4,5)、重複なし、長4 |
+| Food_GrowsAndScores | 餌(6,2)、東 | 長4、+10点、ターン1、空きへ新しい餌 |
+| Collision_Boundary | 頭(11,2)、東 | GameOver、Boundary、盤面・ターン・向き・得点保持 |
+| Collision_Block | 初期頭の北(5,3)に固定ブロック、北 | GameOver、Block、移動なし |
+| Collision_Body | 蛇[(5,2),(5,1),(4,1),(4,2),(4,3)]、北向きで西 | GameOver、Body |
+| Move_AllowsVacatingTail | 蛇[(5,2),(5,1),(4,1),(4,2)]、北向き、西、餌は別 | 頭(4,2)、重複なし、長4 |
 | BoardFull_EndsWhenNoFoodSpace | 蛇が盤面を1セル（隣接餌）以外すべて占有する妥当な経路、餌へ移動 | BoardFull、餌なし、+10、ターン+1 |
 | Ended_IgnoresCommands | 終了後にMove | Ignored、不変 |
 
@@ -196,20 +196,21 @@ insert target as head
 if not growing: remove last
 heading = direction
 turnCount++
-if growing:
-    score += 10
-    spawn food from free cells, or set BoardFull if none
+if growing: score += 10
+if growing and board is full: return BoardFilled without food
+resolve lines using tail and blocks
+if growing: spawn food from free cells after clearing
 return outcome with delta
 ```
 
-- [x] 全Edit Modeテストを再実行し、成長時以外は蛇長一定、失敗時のスナップショットが規定どおりであることを確認する。
+- [x] 全Edit Modeテストを再実行し、成長・自動消去がない移動では蛇長一定、失敗時のスナップショットが規定どおりであることを確認する。
 - [x] 差分レビュー・実績更新。許可があればコミット。
 
 **受入条件:** フレーム時間やUnity参照なしで、移動・成長・すべての衝突規則が確定する。
 
 **実績:** 2026-12-31 実装前にM2の9件が未実装で失敗し、M1の4件は成功。実装後は再コンパイルとEdit Mode全13件が成功。最終コンソールはエラー・警告とも0件。逆入力、退く尾への移動、成長と再配置、3種の衝突時の状態保持、満杯クリアと終了後の入力を確認。テスト用初期化の検証と公開範囲、CoreのUnity非依存、差分をレビュー済み。
 
-## M3 — 胴体固定と横列消去
+## M3 — 胴体固定とライン消去
 
 **Files:** GameSession.cs、GameTypes.cs、GameSessionTests.cs。
 
@@ -222,26 +223,34 @@ return outcome with delta
 | Deposit_KeepsFirstThree | 長7、Space相当 | 先頭3・向き保持、尾側4セル固定、1ターン、得点不変 |
 | Deposit_MinLengthIgnored | 長3、Deposit | Ignored、ターン・盤面不変 |
 | Deposit_FoodUnchanged | 長4以上、餌は別セル | 餌位置不変 |
-| Clear_OneFullRow | 固定済み(0..10,0)、蛇[(11,3),(11,2),(11,1),(11,0)] | Depositで行0が空に、+100、行数+1 |
-| Clear_TwoRowsTogether | 固定済みx=0..10のy=0,1、蛇[(11,4),(11,3),(11,2),(11,1),(11,0)] | 2行同時に消去、+400、行数+2、1ターン |
+| Clear_OneFullRow | 固定済み(0..10,0)、蛇[(11,3),(11,2),(11,1),(11,0)] | Depositで行0が空に、+100、ライン数+1 |
+| Clear_TwoRowsTogether | 固定済みx=0..10のy=0,1、蛇[(11,4),(11,3),(11,2),(11,1),(11,0)] | 2行同時に消去、+400、ライン数+2、1ターン |
+| Clear_FullColumns | 固定で縦1列または2列を完成 | 50点または200点、1ターン |
+| Clear_CrossingLinesTogether | 固定で縦横各1本を完成 | 交差を含む17マスを消去、300点、2ライン |
 | Clear_NoGravity | 上記1行テストに固定セル(0,2)追加 | (0,2)はその場、(0,1)へ移動しない |
-| Clear_SnakeAndFoodAreNotBlocks | 行が蛇・餌を含めて埋まるが固定ブロックだけでは12未満 | 消去なし |
+| Clear_SnakeAndFoodAreNotBlocks | 行が先頭3マスの一部・餌を含めて埋まる | 消去なし |
 | Clear_IncompleteRowStays | 1セル以上空きが残る行 | 固定ブロックを保持 |
 | Deposit_EndedIgnored | 終了状態でDeposit | Ignored、全状態不変 |
 
-- [x] 実装は固定→全行抽出→同時消去→加点を1アクションにまとめる。
+- [x] 実装は移動または固定→全行・全列の判定→同時消去→加点を1アクションにまとめる。
 
 ```text
 if status != Playing or snake.Count <= 3: return Ignored
 for each cell in snake after first three: blocks.Add(cell)
 remove those tail cells from snake
-rows = all y where every x has blocks.Contains(Cell(x,y))
-for each y in rows: remove all blocks on that row
-scoreDelta = 100 * rows.Count * rows.Count
+# Shared with successful moves
+eligible = blocks plus snake cells after the first three
+rows = all y where every x is eligible
+columns = all x where every y is eligible
+if any tail cell is on a completed line:
+    convert the tail from the first such cell onward to blocks
+remove each block where its y is in rows or its x is in columns
+lines = rows.Count + columns.Count
+scoreDelta = (100 * rows.Count + 50 * columns.Count) * lines
 score += scoreDelta
-clearedRowCount += rows.Count
+clearedLineCount += lines
 turnCount++
-return Deposited with cleared rows and score delta
+return Deposited with cleared lines and score delta
 ```
 
 - [x] Edit Mode全件を実行。固定候補だけが固定化され、餌と残した蛇が影響を受けないことを確認する。
@@ -257,10 +266,10 @@ return Deposited with cleared rows and score delta
 
 **Interfaces:** BoardView.Render(GameSnapshot snapshot)、RengaControllerはGameSessionを保持し読み取り専用の現在状態を公開する。
 
-- [x] UI Toolkitで日本語のHUD（得点、行数、ターン、蛇長、固定可能数、状態、操作ヒント）と中央の盤面コンテナを定義する。盤面は12行×12セル、正方形を維持させる。
-- [x] BoardViewは144個のセルを初期構築し、各セルのクラスをsnapshotで更新する。描画は上の行からy=11→0、x=0→11。ヘッド方向マーカー、保持胴体、固定候補、餌、ブロック、空きの状態を区別する。
+- [x] UI Toolkitで日本語のHUD（得点、消去ライン数、ターン、蛇長、固定可能数、状態、操作ヒント）と中央の盤面コンテナを定義する。盤面は6行×12列とし、各セルを正方形に保つ。
+- [x] BoardViewは72個のセルを初期構築し、各セルのクラスをsnapshotで更新する。描画は上の行からy=5→0、x=0→11。ヘッド方向マーカー、保持胴体、固定候補、餌、ブロック、空きの状態を区別する。
 - [x] RengaControllerの初期化でGameSessionを生成し、描画を1回呼ぶ。スナップショット以外から盤面を推論しない。
-- [x] Play Modeテストに MainScene_Renders144Cells、HUD_ReflectsInitialState、Board_CellMappingIsCorrect を追加し、初期状態と座標原点を確認する。Coreのテストも再実行する。
+- [x] Play Modeテストに MainScene_Renders72Cells、HUD_ReflectsInitialState、Board_CellMappingIsCorrect を追加し、初期状態と座標原点を確認する。Coreのテストも再実行する。
 - [x] Unity EditorでMainシーンにUIDocumentとPanelSettings、RengaControllerを接続し、シーンを保存する。1280×720とウィンドウリサイズで文字・盤面が見切れないこと、日本語文字が欠けないことを確認する。
 - [x] 差分レビュー・実績更新。許可があればコミット。
 
@@ -276,22 +285,28 @@ return Deposited with cleared rows and score delta
 
 **Interfaces:** RengaController.TryMove(Direction)、TryDeposit()、OpenRestartConfirmation()、ConfirmRestart()、CancelRestart()。入力アダプターはControllerを呼び、複数キー同時入力の優先順位を固定する。
 
-- [ ] Input Systemの押下エッジを利用。例えばKeyboard.currentのwasPressedThisFrameで矢印/WASD/Space/R/Enter/Escを読み、1フレーム最大1コマンドとする。キーの優先順位は確認中Enter→Esc、それ以外R→Space→北→東→南→西。同一方向の別キー同時押しも1操作とする。フォーカス喪失中はゲーム入力を処理しない。
-- [ ] Controllerに入力処理を集約し、ルール適用後にモデルを再描画する。無効な固定、餌取得、列消去、衝突理由は状態ラベルに分かりやすく示す。時間だけでモデルを変更しない。
-- [ ] GameOver/BoardFullは終了表示とスコアを出し、移動・固定を受理しない。Rで確認を開く。確認中はEnter/Escだけを処理し、確定時は新しいGameSessionを作り描画、キャンセル時は状態保持。
-- [ ] Play Mode統合テスト MoveCommand_UpdatesBoardAndHUD、DepositCommand_ReflectsFixedCells、Restart_CancelPreservesState、Restart_ConfirmResets、Ended_InputDoesNotChangeBoard を追加して検証する。Coreを含めた全テストを実行。
-- [ ] 実際のキーボードで単発押下、無入力10秒、長押し2秒、逆方向、Space、R/Esc/Enterを確認する。無入力・長押しで不要な追加ターンが発生しないことを記録する。
-- [ ] 差分レビュー・実績更新。許可があればコミット。
+- [x] Input Systemの押下エッジを利用。例えばKeyboard.currentのwasPressedThisFrameで矢印/WASD/Space/R/Enter/Escを読み、1フレーム最大1コマンドとする。キーの優先順位は確認中Enter→Esc、それ以外R→Space→北→東→南→西。同一方向の別キー同時押しも1操作とする。フォーカス喪失中はゲーム入力を処理しない。
+- [x] Controllerに入力処理を集約し、ルール適用後にモデルを再描画する。無効な固定、餌取得、ライン消去、衝突理由は状態ラベルに分かりやすく示す。時間だけでモデルを変更しない。
+- [x] GameOver/BoardFullは終了表示とスコアを出し、移動・固定を受理しない。Rで確認を開く。確認中はEnter/Escだけを処理し、確定時は新しいGameSessionを作り描画、キャンセル時は状態保持。
+- [x] Play Mode統合テスト MoveCommand_UpdatesBoardAndHUD、DepositCommand_ReflectsFixedCells、Restart_CancelPreservesState、Restart_ConfirmResets、Ended_InputDoesNotChangeBoard を追加して検証する。Coreを含めた全テストを実行。
+- [x] 実際のキーボードで単発押下、無入力10秒、長押し2秒、逆方向、Space、R/Esc/Enterを確認する。無入力・長押しで不要な追加ターンが発生しないことを記録する。
+- [x] 差分レビュー・実績更新。許可があればコミット。
 
 **受入条件:** 一連のゲームプレイが開始から終了・再開までキーボードで完結する。
 
-**実績:** 未着手。
+**実績:** 2026-12-31 Input System、状態表示、終了・再開確認を実装。既存のBoardViewを再利用。Edit Mode 22/22、Play Mode 10/10成功。macOSのGameビューでOS経由のキー操作を自動実行。無入力10秒以上で0ターン、逆方向・長さ3の固定と下キー約2秒長押しを続けて計1ターン。単発移動、餌取得（10点）、Space固定、R確認中の入力抑止、Esc復帰、壁衝突、RとEnterでの初期化を確認。盤面満杯はCoreで検証し、実プレイでの到達は未確認。最終コンソールのエラー・警告は0件。差分レビュー済み。
+
+**盤面変更:** ユーザー承認により12列×6行（72マス）に変更。初期位置は頭(5,2)、胴(4,2)、尾(3,2)。正方形の各マスと横12マスの消去条件を維持。上下端の衝突を追加検証し、Edit Mode 24/24、Play Mode 10/10成功。テスト後のシーン復元中に再生を開始したため一度復元エラーが発生。Mainを開き直しEdit Mode再実行と復元完了後に再生し、表示・北への移動・再開を確認。最終コンソールのエラー・警告は0件。
+
+**縦横のライン消去:** ユーザー承認により縦6マスの消去と同時消去の得点計算を追加。実装前は新規3件が失敗し、実装後はEdit Mode 27/27、Play Mode 11/11成功。交差時に17マスを消して2ライン・300点となり、他のブロックは残ることを確認。統合テストでは餌6個の60点に縦1列の50点を加え、HUDが110点・1ラインになることを確認。Gameビューで遊び方と消去ライン数を確認。最終コンソールのエラー・警告は0件。
+
+**尾の自動消去:** 移動後、先頭3マスを除く尾を固定ブロックと合わせて判定。分断時は最初の消去位置から先の残りを固定。満杯クリアを優先し、通常は消去後に餌を再配置。Edit Mode 30/30、Play Mode 11/11成功。尾とブロックの混合、切断、退く末尾の除外、餌と横消去の同時加点、Spaceなしの縦消去とHUDを確認。Gameビューで遊び方を確認し、最終コンソールのエラー・警告は0件。
 
 ## M6 — 初版の遊びやすさ・ビルド・最終検証
 
 **Files:** Main.unity、Renga.uxml、Renga.uss、BoardView.cs、ビルド設定、PLAN.md（実績）。
 
-- [ ] 3回以上のプレイを行い、少なくとも移動→餌→成長→固定がつながることを確認する。列消去は決定論的なCore/統合テストでも必ず確認する。操作や固定候補を理解しにくい場合は仕様を変えず表示で改善する。
+- [ ] 3回以上のプレイを行い、少なくとも移動→餌→成長→固定がつながることを確認する。ライン消去は決定論的なCore/統合テストでも必ず確認する。操作や固定候補を理解しにくい場合は仕様を変えず表示で改善する。
 - [ ] 画面サイズ、フォーカス復帰、色の識別、方向マーカー、日本語の表示、音なしで全情報が得られることを確認する。演出は短い視覚フィードバックに限定し、ターン規則に影響させない。
 - [ ] 全Edit Mode・Play Modeテストを実行し結果を記録する。コンソールに未解決の例外やコンパイルエラーがないことを確認する。
 - [ ] Mainシーンをビルド対象に登録する。許可のあるローカル出力先でmacOSビルドを作り起動する。署名・配布・外部公開は行わない。
@@ -308,7 +323,7 @@ return Deposited with cleared rows and score delta
 ## 初版後に検討する機能（現時点では実装対象外）
 
 - 固定する長さを選ぶ機能、固定プレビュー、ターンのUndo。
-- 盤面サイズや難易度の選択、目標行数、固定パターンによるチャレンジ。
+- 盤面サイズや難易度の選択、目標ライン数、固定パターンによるチャレンジ。
 - 効果音・BGM・カラーテーマ、タッチ操作、ゲームパッド対応。
 - Windows向け実機検証や配布。いずれも初版が成立してから優先順位を決める。
 
@@ -325,7 +340,7 @@ CodexでUnityプロジェクトのルートを開き、次のように依頼す�
 | M0 基盤 | 完了（c20fa40） |
 | M1 盤面・初期化 | 完了（6e2c0a4） |
 | M2 移動・成長・衝突 | 完了（1cbfb4d） |
-| M3 固定・列消去 | 完了（fb6e0a7） |
-| M4 UI表示 | 完了（確認待ち） |
-| M5 入力・終了・再開 | 未着手 |
+| M3 固定・ライン消去 | 完了（fb6e0a7） |
+| M4 UI表示 | 完了（47c0902） |
+| M5 入力・終了・再開 | 完了（確認待ち） |
 | M6 ビルド・検証 | 未着手 |

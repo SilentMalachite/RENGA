@@ -3,6 +3,8 @@ using UnityEngine;
 using UnityEngine.TextCore.Text;
 using UnityEngine.UIElements;
 
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("Renga.PlayMode.Tests")]
+
 namespace Renga.Presentation
 {
     [RequireComponent(typeof(UIDocument))]
@@ -13,6 +15,9 @@ namespace Renga.Presentation
         private BoardView board;
         private FontAsset font;
 
+        private string message = "入力待ち";
+
+        public bool IsConfirmingRestart { get; private set; }
         public GameSnapshot Snapshot => session.Snapshot;
 
         private void OnEnable()
@@ -36,16 +41,120 @@ namespace Renga.Presentation
             Render();
         }
 
+        private void Update() => RengaInput.Poll(this);
+
+        public void TryMove(Direction direction)
+        {
+            if (IsConfirmingRestart || Snapshot.Status != GameStatus.Playing)
+                return;
+
+            var result = session.Move(direction);
+            if (result.Outcome == TurnOutcome.Ignored)
+                return;
+
+            message = result.Outcome switch
+            {
+                TurnOutcome.Collision => CollisionMessage(direction, result.Collision),
+                TurnOutcome.BoardFilled => "盤面クリア！",
+                _ when result.ClearedLines > 0 => LineMessage(result),
+                TurnOutcome.Grew => $"餌を獲得 ＋{result.ScoreDelta}点",
+                _ => "入力待ち"
+            };
+            Render();
+        }
+
+        private static string LineMessage(TurnResult result)
+        {
+            string food = result.Outcome == TurnOutcome.Grew ? "餌と" : "";
+            return $"{food}{result.ClearedLines}ライン消去 ＋{result.ScoreDelta}点";
+        }
+
+        private static string CollisionMessage(Direction direction, CollisionReason reason)
+        {
+            string side = direction switch
+            {
+                Direction.North => "上",
+                Direction.East => "右",
+                Direction.South => "下",
+                _ => "左"
+            };
+            string obstacle = reason switch
+            {
+                CollisionReason.Boundary => "壁",
+                CollisionReason.Block => "ブロック",
+                _ => "胴体"
+            };
+            return $"{side}の{obstacle}に衝突";
+        }
+
+        public void TryDeposit()
+        {
+            if (IsConfirmingRestart || Snapshot.Status != GameStatus.Playing)
+                return;
+
+            int count = Snapshot.Snake.Count - 3;
+            var result = session.Deposit();
+            if (result.Outcome == TurnOutcome.Ignored)
+                message = "長さ4から固定可能";
+            else if (result.ClearedLines > 0)
+                message = LineMessage(result);
+            else
+                message = $"{count}マス固定";
+            Render();
+        }
+
+        public void OpenRestartConfirmation()
+        {
+            IsConfirmingRestart = true;
+            RenderDialog();
+        }
+
+        public void CancelRestart()
+        {
+            IsConfirmingRestart = false;
+            RenderDialog();
+        }
+
+        public void ConfirmRestart()
+        {
+            if (IsConfirmingRestart)
+                StartGame(new FoodRandom());
+        }
+
+        internal void StartGame(IFoodRandom random)
+        {
+            session = new GameSession(random);
+            IsConfirmingRestart = false;
+            message = "入力待ち";
+            Render();
+        }
+
+        private void RenderDialog()
+        {
+            bool ended = Snapshot.Status != GameStatus.Playing;
+            screen.Q("overlay").visible = IsConfirmingRestart || ended;
+            screen.Q<Label>("dialog-title").text = IsConfirmingRestart
+                ? "やり直しますか？"
+                : Snapshot.Status == GameStatus.BoardFull ? "盤面クリア！" : "ゲームオーバー";
+            screen.Q<Label>("dialog-detail").text = IsConfirmingRestart
+                ? "現在の得点と盤面がリセットされます。"
+                : $"{message}　得点 {Snapshot.Score}点";
+            screen.Q<Label>("dialog-keys").text = IsConfirmingRestart
+                ? "Enter  でやり直す　　Esc  で戻る"
+                : "R  でやり直す";
+        }
+
         private void Render()
         {
             var state = Snapshot;
             board.Render(state);
             screen.Q<Label>("score").text = state.Score.ToString();
-            screen.Q<Label>("rows").text = state.ClearedRowCount.ToString();
+            screen.Q<Label>("lines").text = state.ClearedLineCount.ToString();
             screen.Q<Label>("turns").text = state.TurnCount.ToString();
             screen.Q<Label>("length").text = state.Snake.Count.ToString();
             screen.Q<Label>("available").text = (state.Snake.Count - 3).ToString();
-            screen.Q<Label>("status").text = "入力待ち";
+            screen.Q<Label>("status").text = message;
+            RenderDialog();
         }
 
         private void OnDestroy()

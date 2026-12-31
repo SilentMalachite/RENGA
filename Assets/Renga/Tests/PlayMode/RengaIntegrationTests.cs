@@ -31,13 +31,16 @@ namespace Renga.PlayMode.Tests
         }
 
         [Test]
-        public void MainScene_Renders144Cells()
+        public void MainScene_Renders72Cells()
         {
-            Assert.That(board.childCount, Is.EqualTo(12));
+            Assert.That(board.childCount, Is.EqualTo(6));
             foreach (var row in board.Children())
                 Assert.That(row.childCount, Is.EqualTo(12));
             Assert.That(board.worldBound.width, Is.GreaterThan(0));
-            Assert.That(board.worldBound.width, Is.EqualTo(board.worldBound.height).Within(1));
+            Assert.That(board.contentRect.width, Is.EqualTo(2 * board.contentRect.height).Within(1));
+            var cell = board[0][0].worldBound;
+            Assert.That(cell.width, Is.GreaterThan(0));
+            Assert.That(cell.width, Is.EqualTo(cell.height).Within(1));
             Assert.That(board.Query(className: "head").ToList().Count, Is.EqualTo(1));
             Assert.That(board.Query(className: "body").ToList().Count, Is.EqualTo(2));
             Assert.That(board.Query(className: "food").ToList().Count, Is.EqualTo(1));
@@ -47,7 +50,7 @@ namespace Renga.PlayMode.Tests
         public void HUD_ReflectsInitialState()
         {
             Assert.That(root.Q<Label>("score").text, Is.EqualTo("0"));
-            Assert.That(root.Q<Label>("rows").text, Is.EqualTo("0"));
+            Assert.That(root.Q<Label>("lines").text, Is.EqualTo("0"));
             Assert.That(root.Q<Label>("turns").text, Is.EqualTo("0"));
             Assert.That(root.Q<Label>("length").text, Is.EqualTo("3"));
             Assert.That(root.Q<Label>("available").text, Is.EqualTo("0"));
@@ -74,19 +77,19 @@ namespace Renga.PlayMode.Tests
         [Test]
         public void Board_CellMappingIsCorrect()
         {
-            Assert.That(board[0][0].name, Is.EqualTo("cell-0-11"));
-            Assert.That(board[11][11].name, Is.EqualTo("cell-11-0"));
-            Assert.That(board[0][0].worldBound.y, Is.LessThan(board[11][0].worldBound.y));
-            Assert.That(board[6][5].Q(className: "head").ClassListContains("east"), Is.True);
-            Assert.That(board[6][4].Q(className: "body"), Is.Not.Null);
-            Assert.That(board[6][3].Q(className: "body"), Is.Not.Null);
+            Assert.That(board[0][0].name, Is.EqualTo("cell-0-5"));
+            Assert.That(board[5][11].name, Is.EqualTo("cell-11-0"));
+            Assert.That(board[0][0].worldBound.y, Is.LessThan(board[5][0].worldBound.y));
+            Assert.That(board[3][5].Q(className: "head").ClassListContains("east"), Is.True);
+            Assert.That(board[3][4].Q(className: "body"), Is.Not.Null);
+            Assert.That(board[3][3].Q(className: "body"), Is.Not.Null);
             var food = controller.Snapshot.Food.Value;
-            Assert.That(board[11 - food.Y][food.X].Q(className: "food"), Is.Not.Null);
+            Assert.That(board[5 - food.Y][food.X].Q(className: "food"), Is.Not.Null);
         }
 
         private sealed class FoodAhead : IFoodRandom
         {
-            public int NextIndex(int count) => count == 141 ? 63 : 0;
+            public int NextIndex(int count) => count == 69 ? 27 : 0;
         }
 
         [Test]
@@ -97,13 +100,127 @@ namespace Renga.PlayMode.Tests
             var view = new BoardView(grid);
             game.Move(Direction.East);
             view.Render(game.Snapshot);
-            var tail = grid[6][3];
+            var tail = grid[3][3];
             Assert.That(tail.Q(className: "candidate").Q(className: "stripe"), Is.Not.Null);
             game.Deposit();
             view.Render(game.Snapshot);
-            Assert.That(grid[6][3], Is.SameAs(tail));
+            Assert.That(grid[3][3], Is.SameAs(tail));
             Assert.That(tail.Q(className: "block"), Is.Not.Null);
             Assert.That(tail.Q(className: "stripe"), Is.Null);
+        }
+
+        [Test]
+        public void MoveCommand_UpdatesBoardAndHUD()
+        {
+            controller.StartGame(new FoodAhead());
+            controller.TryDeposit();
+            Assert.That(root.Q<Label>("status").text, Does.Contain("長さ4"));
+            controller.TryMove(Direction.East);
+            Assert.That(board[3][6].Q(className: "head"), Is.Not.Null);
+            Assert.That(board[3][3].Q(className: "candidate"), Is.Not.Null);
+            Assert.That(root.Q<Label>("turns").text, Is.EqualTo("1"));
+            Assert.That(root.Q<Label>("score").text, Is.EqualTo("10"));
+            Assert.That(root.Q<Label>("length").text, Is.EqualTo("4"));
+            Assert.That(root.Q<Label>("available").text, Is.EqualTo("1"));
+        }
+
+        [Test]
+        public void DepositCommand_ReflectsFixedCells()
+        {
+            controller.StartGame(new FoodAhead());
+            controller.TryMove(Direction.East);
+            controller.TryDeposit();
+            Assert.That(board[3][3].Q(className: "block"), Is.Not.Null);
+            Assert.That(board.Q(className: "candidate"), Is.Null);
+            Assert.That(root.Q<Label>("available").text, Is.EqualTo("0"));
+            Assert.That(root.Q<Label>("turns").text, Is.EqualTo("2"));
+            Assert.That(root.Q<Label>("status").text, Does.Contain("1マス固定"));
+        }
+
+        private sealed class ColumnFood : IFoodRandom
+        {
+            // Free-cell indices for (6,1)..(6,5), (7,5), then (0,0).
+            private readonly int[] indices = { 18, 26, 37, 48, 59, 59, 0 };
+            private int next;
+            public int NextIndex(int count) => indices[next++];
+        }
+
+        [Test]
+        public void MoveCommand_AutoClearsColumnAndUpdatesHUD()
+        {
+            controller.StartGame(new ColumnFood());
+            controller.TryMove(Direction.South);
+            controller.TryMove(Direction.South);
+            controller.TryMove(Direction.East);
+            for (int i = 0; i < 5; i++)
+                controller.TryMove(Direction.North);
+            controller.TryMove(Direction.East);
+            controller.TryMove(Direction.East);
+            Assert.That(board.Query(className: "candidate").ToList().Count, Is.EqualTo(6));
+            Assert.That(controller.Snapshot.ClearedLineCount, Is.Zero);
+            controller.TryMove(Direction.East);
+            Assert.That(controller.Snapshot.TurnCount, Is.EqualTo(11));
+            Assert.That(root.Q<Label>("length").text, Is.EqualTo("3"));
+            Assert.That(board.Q(className: "candidate"), Is.Null);
+            Assert.That(board.Q(className: "block"), Is.Null);
+            Assert.That(root.Q<Label>("score").text, Is.EqualTo("110"));
+            Assert.That(root.Q<Label>("lines").text, Is.EqualTo("1"));
+            Assert.That(root.Q<Label>("status").text, Does.Contain("1ライン消去"));
+            Assert.That(root.Q<Label>("status").text, Does.Contain("50点"));
+        }
+
+        [UnityTest]
+        public IEnumerator Restart_CancelPreservesState()
+        {
+            controller.StartGame(new FoodAhead());
+            controller.TryMove(Direction.East);
+            var before = controller.Snapshot;
+            controller.OpenRestartConfirmation();
+            yield return null;
+            Assert.That(root.Q("overlay").visible, Is.True);
+            controller.TryDeposit();
+            controller.TryMove(Direction.North);
+            controller.CancelRestart();
+            yield return null;
+            Assert.That(root.Q("overlay").visible, Is.False);
+            Assert.That(controller.Snapshot, Is.SameAs(before));
+            Assert.That(board[3][3].Q(className: "candidate"), Is.Not.Null);
+        }
+
+        [Test]
+        public void Restart_ConfirmResets()
+        {
+            controller.StartGame(new FoodAhead());
+            controller.TryMove(Direction.East);
+            controller.TryDeposit();
+            controller.OpenRestartConfirmation();
+            controller.ConfirmRestart();
+            Assert.That(controller.IsConfirmingRestart, Is.False);
+            Assert.That(controller.Snapshot.Status, Is.EqualTo(GameStatus.Playing));
+            Assert.That(controller.Snapshot.Blocks, Is.Empty);
+            Assert.That(board.Q(className: "block"), Is.Null);
+            Assert.That(board[3][5].Q(className: "head"), Is.Not.Null);
+            Assert.That(root.Q<Label>("score").text, Is.EqualTo("0"));
+            Assert.That(root.Q<Label>("turns").text, Is.EqualTo("0"));
+        }
+
+        [Test]
+        public void Ended_InputDoesNotChangeBoard()
+        {
+            controller.StartGame(new FoodAhead());
+            for (int i = 0; i < 7; i++)
+                controller.TryMove(Direction.East);
+            var ended = controller.Snapshot;
+            Assert.That(ended.Status, Is.EqualTo(GameStatus.GameOver));
+            controller.TryDeposit();
+            controller.TryMove(Direction.North);
+            controller.OpenRestartConfirmation();
+            controller.CancelRestart();
+            Assert.That(controller.Snapshot, Is.SameAs(ended));
+            Assert.That(board[3][11].Q(className: "head"), Is.Not.Null);
+            Assert.That(root.Q<Label>("dialog-title").text, Is.EqualTo("ゲームオーバー"));
+            Assert.That(root.Q<Label>("dialog-detail").text, Does.Contain("右の壁に衝突"));
+            Assert.That(root.Q<Label>("dialog-detail").text, Does.Contain("10点"));
         }
     }
 }

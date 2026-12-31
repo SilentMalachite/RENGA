@@ -14,7 +14,7 @@ namespace Renga.Core.Tests
 
             public int NextIndex(int count)
             {
-                Assert.That(count, Is.EqualTo(141));
+                Assert.That(count, Is.EqualTo(69));
                 return index;
             }
         }
@@ -25,13 +25,13 @@ namespace Renga.Core.Tests
             var state = new GameSession(new FixedRandom(0)).Snapshot;
 
             Assert.That(state.Width, Is.EqualTo(12));
-            Assert.That(state.Height, Is.EqualTo(12));
-            Assert.That(state.Snake, Is.EqualTo(new[] { new Cell(5, 5), new Cell(4, 5), new Cell(3, 5) }));
+            Assert.That(state.Height, Is.EqualTo(6));
+            Assert.That(state.Snake, Is.EqualTo(new[] { new Cell(5, 2), new Cell(4, 2), new Cell(3, 2) }));
             Assert.That(state.Heading, Is.EqualTo(Direction.East));
             Assert.That(state.Blocks, Is.Empty);
             Assert.That(state.Food, Is.EqualTo(new Cell(0, 0)));
             Assert.That(state.Score, Is.Zero);
-            Assert.That(state.ClearedRowCount, Is.Zero);
+            Assert.That(state.ClearedLineCount, Is.Zero);
             Assert.That(state.TurnCount, Is.Zero);
             Assert.That(state.Status, Is.EqualTo(GameStatus.Playing));
             Assert.That(state.Collision, Is.EqualTo(CollisionReason.None));
@@ -40,11 +40,11 @@ namespace Renga.Core.Tests
         [Test]
         public void Food_NeverOverlapsOccupiedCells()
         {
-            for (int index = 0; index < 141; index++)
+            for (int index = 0; index < 69; index++)
             {
                 var state = new GameSession(new FixedRandom(index)).Snapshot;
-                // The initial snake occupies row-major positions 63 through 65.
-                int position = index < 63 ? index : index + 3;
+                // The initial snake occupies row-major positions 27 through 29.
+                int position = index < 27 ? index : index + 3;
                 Assert.That(state.Food, Is.EqualTo(new Cell(position % 12, position / 12)), $"Index {index}");
             }
         }
@@ -59,7 +59,7 @@ namespace Renga.Core.Tests
             if (state.Blocks is ICollection<Cell> blocks)
                 Assert.Throws<NotSupportedException>(() => blocks.Add(new Cell(2, 2)));
 
-            Assert.That(session.Snapshot.Snake[0], Is.EqualTo(new Cell(5, 5)));
+            Assert.That(session.Snapshot.Snake[0], Is.EqualTo(new Cell(5, 2)));
             Assert.That(session.Snapshot.Blocks, Is.Empty);
         }
 
@@ -74,7 +74,7 @@ namespace Renga.Core.Tests
             Assert.That(cells.Contains(new Cell(2, 7)), Is.True);
         }
 
-        private static readonly Cell[] InitialSnake = { new Cell(5, 5), new Cell(4, 5), new Cell(3, 5) };
+        private static readonly Cell[] InitialSnake = { new Cell(5, 2), new Cell(4, 2), new Cell(3, 2) };
 
         [Test]
         public void Move_UpdatesSnakeAndTurn()
@@ -85,12 +85,12 @@ namespace Renga.Core.Tests
 
             Assert.That(result.Outcome, Is.EqualTo(TurnOutcome.Moved));
             Assert.That(result.ScoreDelta, Is.Zero);
-            Assert.That(game.Snapshot.Snake, Is.EqualTo(new[] { new Cell(6, 5), new Cell(5, 5), new Cell(4, 5) }));
+            Assert.That(game.Snapshot.Snake, Is.EqualTo(new[] { new Cell(6, 2), new Cell(5, 2), new Cell(4, 2) }));
             Assert.That(game.Snapshot.Food, Is.EqualTo(before.Food));
             Assert.That(game.Snapshot.TurnCount, Is.EqualTo(1));
             Assert.That(before.Snake, Is.EqualTo(InitialSnake));
             Assert.That(game.Move(Direction.South).Outcome, Is.EqualTo(TurnOutcome.Moved));
-            Assert.That(game.Snapshot.Snake[0], Is.EqualTo(new Cell(6, 4)));
+            Assert.That(game.Snapshot.Snake[0], Is.EqualTo(new Cell(6, 1)));
             Assert.That(game.Snapshot.Heading, Is.EqualTo(Direction.South));
             Assert.That(game.Snapshot.TurnCount, Is.EqualTo(2));
         }
@@ -116,14 +116,14 @@ namespace Renga.Core.Tests
         [Test]
         public void Food_GrowsAndScores()
         {
-            var game = new GameSession(new FoodRandom(42), InitialSnake, Direction.East, new Cell(6, 5));
+            var game = new GameSession(new FoodRandom(42), InitialSnake, Direction.East, new Cell(6, 2));
             var result = game.Move(Direction.East);
             var state = game.Snapshot;
             Assert.That(result.Outcome, Is.EqualTo(TurnOutcome.Grew));
             Assert.That(result.ScoreDelta, Is.EqualTo(10));
             Assert.That(state.Score, Is.EqualTo(10));
             Assert.That(state.TurnCount, Is.EqualTo(1));
-            Assert.That(state.Snake, Is.EqualTo(new[] { new Cell(6, 5), new Cell(5, 5), new Cell(4, 5), new Cell(3, 5) }));
+            Assert.That(state.Snake, Is.EqualTo(new[] { new Cell(6, 2), new Cell(5, 2), new Cell(4, 2), new Cell(3, 2) }));
             Assert.That(state.Food.HasValue, Is.True);
             Assert.That(state.Snake, Has.No.Member(state.Food.Value));
             Assert.That(state.Status, Is.EqualTo(GameStatus.Playing));
@@ -151,25 +151,36 @@ namespace Renga.Core.Tests
         [Test]
         public void Collision_Boundary()
         {
-            var game = new GameSession(new FoodRandom(42), InitialSnake, Direction.East, new Cell(6, 5));
+            var game = new GameSession(new FoodRandom(42), InitialSnake, Direction.East, new Cell(6, 2));
             for (int i = 0; i < 6; i++)
                 game.Move(Direction.East);
-            Assert.That(game.Snapshot.Snake[0], Is.EqualTo(new Cell(11, 5)));
+            Assert.That(game.Snapshot.Snake[0], Is.EqualTo(new Cell(11, 2)));
             AssertCollision(game, Direction.East, CollisionReason.Boundary);
+        }
+
+        [TestCase(Direction.North, 3, 5)]
+        [TestCase(Direction.South, 2, 0)]
+        public void Collision_VerticalBoundary(Direction direction, int steps, int edge)
+        {
+            var game = new GameSession(new FixedRandom(0));
+            for (int i = 0; i < steps; i++)
+                Assert.That(game.Move(direction).Outcome, Is.EqualTo(TurnOutcome.Moved));
+            Assert.That(game.Snapshot.Snake[0], Is.EqualTo(new Cell(5, edge)));
+            AssertCollision(game, direction, CollisionReason.Boundary);
         }
 
         [Test]
         public void Collision_Block()
         {
             var game = new GameSession(new FixedRandom(0), InitialSnake, Direction.East, new Cell(0, 0),
-                new[] { new Cell(5, 6) });
+                new[] { new Cell(5, 3) });
             AssertCollision(game, Direction.North, CollisionReason.Block);
         }
 
         [Test]
         public void Collision_Body()
         {
-            var snake = new[] { new Cell(5, 5), new Cell(5, 4), new Cell(4, 4), new Cell(4, 5), new Cell(4, 6) };
+            var snake = new[] { new Cell(5, 2), new Cell(5, 1), new Cell(4, 1), new Cell(4, 2), new Cell(4, 3) };
             var game = new GameSession(new FixedRandom(0), snake, Direction.North, new Cell(0, 0));
             AssertCollision(game, Direction.West, CollisionReason.Body);
         }
@@ -177,7 +188,7 @@ namespace Renga.Core.Tests
         [Test]
         public void Move_AllowsVacatingTail()
         {
-            var snake = new[] { new Cell(5, 5), new Cell(5, 4), new Cell(4, 4), new Cell(4, 5) };
+            var snake = new[] { new Cell(5, 2), new Cell(5, 1), new Cell(4, 1), new Cell(4, 2) };
             var game = new GameSession(new FixedRandom(0), snake, Direction.North, new Cell(0, 0));
             Assert.That(game.Move(Direction.West).Outcome, Is.EqualTo(TurnOutcome.Moved));
             Assert.That(game.Snapshot.Snake, Is.EqualTo(new[] { snake[3], snake[0], snake[1], snake[2] }));
@@ -187,7 +198,7 @@ namespace Renga.Core.Tests
         public void BoardFull_EndsWhenNoFoodSpace()
         {
             var snake = new List<Cell>();
-            for (int y = 0; y < 12; y++)
+            for (int y = 0; y < 6; y++)
                 for (int x = 0; x < 12; x++)
                     snake.Add(new Cell(y % 2 == 0 ? x : 11 - x, y));
 
@@ -198,7 +209,7 @@ namespace Renga.Core.Tests
             Assert.That(result.Outcome, Is.EqualTo(TurnOutcome.BoardFilled));
             Assert.That(result.ScoreDelta, Is.EqualTo(10));
             Assert.That(game.Snapshot.Status, Is.EqualTo(GameStatus.BoardFull));
-            Assert.That(game.Snapshot.Snake.Count, Is.EqualTo(144));
+            Assert.That(game.Snapshot.Snake.Count, Is.EqualTo(72));
             Assert.That(game.Snapshot.Food, Is.Null);
             Assert.That(game.Snapshot.Score, Is.EqualTo(10));
             Assert.That(game.Snapshot.TurnCount, Is.EqualTo(1));
@@ -217,17 +228,68 @@ namespace Renga.Core.Tests
         }
 
         [Test]
+        public void Move_MixedColumnClearsAndDetachedTailBecomesBlocks()
+        {
+            var snake = new[] { new Cell(4, 2), new Cell(3, 2), new Cell(2, 2),
+                new Cell(1, 2), new Cell(1, 1), new Cell(0, 1) };
+            var blocks = new[] { new Cell(2, 0), new Cell(2, 1), new Cell(2, 3), new Cell(2, 4), new Cell(2, 5) };
+            var food = new Cell(11, 5);
+            var game = new GameSession(new FixedRandom(0), snake, Direction.East, food, blocks);
+
+            var result = game.Move(Direction.East);
+
+            Assert.That(result.ClearedLines, Is.EqualTo(1));
+            Assert.That(result.ScoreDelta, Is.EqualTo(50));
+            Assert.That(game.Snapshot.Snake, Is.EqualTo(InitialSnake));
+            Assert.That(game.Snapshot.Blocks, Is.EquivalentTo(new[] { new Cell(1, 2), new Cell(1, 1) }));
+            Assert.That(game.Snapshot.Food, Is.EqualTo(food));
+            Assert.That(game.Snapshot.TurnCount, Is.EqualTo(1));
+            AssertDepositIgnored(game);
+        }
+
+        [Test]
+        public void Move_GrowthClearsTailRowBeforeFoodRespawns()
+        {
+            var snake = new List<Cell> { new Cell(0, 2), new Cell(0, 1) };
+            for (int x = 0; x < 12; x++)
+                snake.Add(new Cell(x, 0));
+            var game = new GameSession(new FixedRandom(0), snake, Direction.North, new Cell(0, 3));
+
+            var result = game.Move(Direction.North);
+
+            Assert.That(result.Outcome, Is.EqualTo(TurnOutcome.Grew));
+            Assert.That(result.ClearedLines, Is.EqualTo(1));
+            Assert.That(result.ScoreDelta, Is.EqualTo(110));
+            Assert.That(game.Snapshot.Score, Is.EqualTo(110));
+            Assert.That(game.Snapshot.Snake.Count, Is.EqualTo(3));
+            Assert.That(game.Snapshot.Food, Is.EqualTo(new Cell(0, 0)));
+            Assert.That(game.Snapshot.Blocks, Is.Empty);
+        }
+
+        [Test]
+        public void Move_LeavingTailDoesNotCompleteRow()
+        {
+            var snake = new List<Cell> { new Cell(0, 2), new Cell(0, 1) };
+            for (int x = 0; x < 12; x++)
+                snake.Add(new Cell(x, 0));
+            var game = new GameSession(new FixedRandom(0), snake, Direction.North, new Cell(8, 5));
+            Assert.That(game.Move(Direction.North).ClearedLines, Is.Zero);
+            Assert.That(game.Snapshot.Snake.Count, Is.EqualTo(14));
+            Assert.That(game.Snapshot.Blocks, Is.Empty);
+        }
+
+        [Test]
         public void Deposit_KeepsFirstThree()
         {
-            var snake = new[] { new Cell(5, 5), new Cell(4, 5), new Cell(3, 5),
-                new Cell(3, 4), new Cell(3, 3), new Cell(4, 3), new Cell(5, 3) };
+            var snake = new[] { new Cell(5, 2), new Cell(4, 2), new Cell(3, 2),
+                new Cell(3, 1), new Cell(3, 0), new Cell(4, 0), new Cell(5, 0) };
             var game = new GameSession(new FixedRandom(0), snake, Direction.East, new Cell(0, 0));
             var before = game.Snapshot;
             var result = game.Deposit();
 
             Assert.That(result.Outcome, Is.EqualTo(TurnOutcome.Deposited));
             Assert.That(result.ScoreDelta, Is.Zero);
-            Assert.That(result.ClearedRows, Is.Zero);
+            Assert.That(result.ClearedLines, Is.Zero);
             Assert.That(game.Snapshot.Snake, Is.EqualTo(InitialSnake));
             Assert.That(game.Snapshot.Blocks, Is.EquivalentTo(new[] { snake[3], snake[4], snake[5], snake[6] }));
             Assert.That(game.Snapshot.Heading, Is.EqualTo(Direction.East));
@@ -245,7 +307,7 @@ namespace Renga.Core.Tests
             var result = game.Deposit();
             Assert.That(result.Outcome, Is.EqualTo(TurnOutcome.Ignored));
             Assert.That(result.ScoreDelta, Is.Zero);
-            Assert.That(result.ClearedRows, Is.Zero);
+            Assert.That(result.ClearedLines, Is.Zero);
             Assert.That(game.Snapshot, Is.SameAs(before));
         }
 
@@ -258,7 +320,7 @@ namespace Renga.Core.Tests
         [Test]
         public void Deposit_FoodUnchanged()
         {
-            var game = new GameSession(new FoodRandom(42), InitialSnake, Direction.East, new Cell(6, 5));
+            var game = new GameSession(new FoodRandom(42), InitialSnake, Direction.East, new Cell(6, 2));
             game.Move(Direction.East);
             var food = game.Snapshot.Food;
 
@@ -266,7 +328,7 @@ namespace Renga.Core.Tests
             Assert.That(game.Snapshot.Food, Is.EqualTo(food));
             Assert.That(game.Snapshot.Score, Is.EqualTo(10));
             Assert.That(game.Snapshot.TurnCount, Is.EqualTo(2));
-            Assert.That(game.Snapshot.Blocks, Is.EquivalentTo(new[] { new Cell(3, 5) }));
+            Assert.That(game.Snapshot.Blocks, Is.EquivalentTo(new[] { new Cell(3, 2) }));
         }
 
         private static GameSession RowGame(int rows, int filledColumns = 11, Cell? extraBlock = null)
@@ -281,7 +343,7 @@ namespace Renga.Core.Tests
             var snake = new List<Cell>();
             for (int y = rows + 2; y >= 0; y--)
                 snake.Add(new Cell(11, y));
-            return new GameSession(new FixedRandom(0), snake, Direction.North, new Cell(0, 11), blocks);
+            return new GameSession(new FixedRandom(0), snake, Direction.North, new Cell(0, 5), blocks);
         }
 
         [Test]
@@ -289,15 +351,15 @@ namespace Renga.Core.Tests
         {
             var game = RowGame(1);
             var result = game.Deposit();
-            Assert.That(result.ClearedRows, Is.EqualTo(1));
+            Assert.That(result.ClearedLines, Is.EqualTo(1));
             Assert.That(result.ScoreDelta, Is.EqualTo(100));
             Assert.That(game.Snapshot.Blocks, Is.Empty);
             Assert.That(game.Snapshot.Score, Is.EqualTo(100));
-            Assert.That(game.Snapshot.ClearedRowCount, Is.EqualTo(1));
+            Assert.That(game.Snapshot.ClearedLineCount, Is.EqualTo(1));
             Assert.That(game.Snapshot.Heading, Is.EqualTo(Direction.North));
             Assert.That(game.Move(Direction.North).Outcome, Is.EqualTo(TurnOutcome.Moved));
             AssertCollision(game, Direction.East, CollisionReason.Boundary);
-            Assert.That(game.Snapshot.ClearedRowCount, Is.EqualTo(1));
+            Assert.That(game.Snapshot.ClearedLineCount, Is.EqualTo(1));
         }
 
         [Test]
@@ -306,13 +368,57 @@ namespace Renga.Core.Tests
             var game = RowGame(2);
             var result = game.Deposit();
             Assert.That(result.Outcome, Is.EqualTo(TurnOutcome.Deposited));
-            Assert.That(result.ClearedRows, Is.EqualTo(2));
+            Assert.That(result.ClearedLines, Is.EqualTo(2));
             Assert.That(result.ScoreDelta, Is.EqualTo(400));
-            Assert.That(game.Snapshot.ClearedRowCount, Is.EqualTo(2));
+            Assert.That(game.Snapshot.ClearedLineCount, Is.EqualTo(2));
             Assert.That(game.Snapshot.Score, Is.EqualTo(400));
             Assert.That(game.Snapshot.TurnCount, Is.EqualTo(1));
             Assert.That(game.Snapshot.Blocks, Is.Empty);
             Assert.That(game.Snapshot.Snake, Is.EqualTo(new[] { new Cell(11, 4), new Cell(11, 3), new Cell(11, 2) }));
+        }
+
+        [TestCase(1, 50)]
+        [TestCase(2, 200)]
+        public void Clear_FullColumns(int columns, int points)
+        {
+            var blocks = new List<Cell>();
+            for (int x = 0; x < columns; x++)
+                for (int y = 1; y < 6; y++)
+                    blocks.Add(new Cell(x, y));
+
+            var snake = new List<Cell>();
+            for (int x = columns + 2; x >= 0; x--)
+                snake.Add(new Cell(x, 0));
+            var game = new GameSession(new FixedRandom(0), snake, Direction.East, new Cell(11, 5), blocks);
+            var result = game.Deposit();
+
+            Assert.That(result.ScoreDelta, Is.EqualTo(points));
+            Assert.That(result.ClearedLines, Is.EqualTo(columns));
+            Assert.That(game.Snapshot.ClearedLineCount, Is.EqualTo(columns));
+            Assert.That(game.Snapshot.Blocks, Is.Empty);
+            Assert.That(game.Snapshot.TurnCount, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void Clear_CrossingLinesTogether()
+        {
+            var survivor = new Cell(4, 3);
+            var blocks = new List<Cell> { survivor };
+            for (int x = 2; x < 12; x++)
+                blocks.Add(new Cell(x, 0));
+            for (int y = 1; y < 6; y++)
+                blocks.Add(new Cell(0, y));
+
+            var snake = new[] { new Cell(3, 1), new Cell(2, 1), new Cell(1, 1), new Cell(1, 0), new Cell(0, 0) };
+            var game = new GameSession(new FixedRandom(0), snake, Direction.East, new Cell(11, 5), blocks);
+            var result = game.Deposit();
+
+            Assert.That(result.ScoreDelta, Is.EqualTo(300));
+            Assert.That(result.ClearedLines, Is.EqualTo(2));
+            Assert.That(game.Snapshot.Score, Is.EqualTo(300));
+            Assert.That(game.Snapshot.ClearedLineCount, Is.EqualTo(2));
+            Assert.That(game.Snapshot.TurnCount, Is.EqualTo(1));
+            Assert.That(game.Snapshot.Blocks, Is.EquivalentTo(new[] { survivor }));
         }
 
         [Test]
@@ -332,7 +438,7 @@ namespace Renga.Core.Tests
                 blocks.Add(new Cell(x, 0));
             var snake = new[] { new Cell(10, 2), new Cell(10, 1), new Cell(10, 0), new Cell(9, 0) };
             var game = new GameSession(new FixedRandom(0), snake, Direction.North, new Cell(11, 0), blocks);
-            Assert.That(game.Deposit().ClearedRows, Is.Zero);
+            Assert.That(game.Deposit().ClearedLines, Is.Zero);
             Assert.That(game.Snapshot.Blocks.Count, Is.EqualTo(10));
             Assert.That(game.Snapshot.Score, Is.Zero);
         }
@@ -341,7 +447,7 @@ namespace Renga.Core.Tests
         public void Clear_IncompleteRowStays()
         {
             var game = RowGame(1, filledColumns: 10);
-            Assert.That(game.Deposit().ClearedRows, Is.Zero);
+            Assert.That(game.Deposit().ClearedLines, Is.Zero);
             Assert.That(game.Snapshot.Blocks.Count, Is.EqualTo(11));
             Assert.That(game.Snapshot.Blocks, Has.Member(new Cell(11, 0)));
         }
