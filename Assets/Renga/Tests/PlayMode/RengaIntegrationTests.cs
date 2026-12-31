@@ -137,6 +137,48 @@ namespace Renga.PlayMode.Tests
             Assert.That(root.Q<Label>("status").text, Does.Contain("1マス固定"));
         }
 
+        private sealed class ConsecutiveFood : IFoodRandom
+        {
+            public int NextIndex(int count) => 27;
+        }
+
+        [UnityTest]
+        public IEnumerator TailPreview_CancelAndConfirmOnlyChangeSelectedCells()
+        {
+            controller.StartGame(new ConsecutiveFood());
+            controller.TryMove(Direction.East);
+            controller.TryMove(Direction.East);
+            var before = controller.Snapshot;
+            controller.TryDeposit();
+            controller.AdjustTail(1);
+            yield return null;
+            Assert.That(root.Q("tail-controls").resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+            Assert.That(root.Q("move-controls").resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
+            Assert.That(board.Query(className: "preview").ToList().Count, Is.EqualTo(2));
+            controller.AdjustTail(-1);
+            controller.AdjustTail(-1);
+            controller.TryMove(Direction.North);
+            controller.OpenRestartConfirmation();
+            Assert.That(controller.IsConfirmingRestart, Is.False);
+            Assert.That(board[3][3].Q(className: "preview"), Is.Not.Null);
+            Assert.That(board[3][4].Q(className: "candidate"), Is.Not.Null);
+            Assert.That(controller.Snapshot, Is.SameAs(before));
+            controller.CancelDeposit();
+            Assert.That(controller.Snapshot, Is.SameAs(before));
+            Assert.That(board.Q(className: "preview"), Is.Null);
+            Assert.That(root.Q<Label>("status").text, Does.Contain("餌を獲得"));
+
+            controller.TryDeposit();
+            controller.AdjustTail(-1);
+            controller.TryDeposit();
+            Assert.That(controller.IsSelectingTail, Is.False);
+            Assert.That(board[3][3].Q(className: "block"), Is.Not.Null);
+            Assert.That(board[3][4].Q(className: "candidate"), Is.Not.Null);
+            Assert.That(root.Q<Label>("available").text, Is.EqualTo("1"));
+            Assert.That(controller.Snapshot.TurnCount, Is.EqualTo(3));
+            Assert.That(controller.Snapshot.Score, Is.EqualTo(20));
+        }
+
         private sealed class ColumnFood : IFoodRandom
         {
             // Free-cell indices for (6,1)..(6,5), (7,5), then (0,0).

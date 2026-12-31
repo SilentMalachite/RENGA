@@ -50,6 +50,18 @@
     margin-right: 14px;
     -unity-text-align: middle-center;
 }
+#tail-controls, #screen.selecting #move-controls { display: none; }
+#screen.selecting #tail-controls { display: flex; }
+#screen.selecting .status { background-color: #ffe4ac; }
+#screen.selecting .dot { background-color: #934916; }
+.preview {
+    background-color: #ffca68;
+    border-width: 3px;
+    border-color: #934916;
+    align-items: center;
+    justify-content: center;
+}
+.inset { width: 58%; height: 58%; border-width: 2px; border-color: #934916; border-radius: 3px; }
 #board {
     width: 600px;
     height: 312px;

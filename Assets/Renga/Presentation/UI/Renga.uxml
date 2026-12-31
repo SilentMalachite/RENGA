@@ -25,11 +25,20 @@
             <ui:VisualElement class="line legend"><ui:VisualElement class="sample food" /><ui:Label text="餌   ＋10点" /></ui:VisualElement>
             <ui:VisualElement class="line legend"><ui:VisualElement class="sample candidate"><ui:VisualElement class="stripe" /></ui:VisualElement><ui:Label text="尾（4マス目から）" /></ui:VisualElement>
             <ui:VisualElement class="line legend"><ui:VisualElement class="sample block" /><ui:Label text="固定ブロック" /></ui:VisualElement>
-            <ui:Label text="操作" class="heading controls" />
-            <ui:VisualElement class="line action"><ui:Label text="↑ ↓ ← →" class="key" /><ui:Label text="移動" /></ui:VisualElement>
-            <ui:VisualElement class="line action"><ui:Label text="W A S D" class="key" /><ui:Label text="移動" /></ui:VisualElement>
-            <ui:VisualElement class="line action"><ui:Label text="Space" class="key" /><ui:Label text="尾を固定" /></ui:VisualElement>
-            <ui:VisualElement class="line action"><ui:Label text="R" class="key" /><ui:Label text="やり直し" /></ui:VisualElement>
+            <ui:VisualElement name="move-controls">
+                <ui:Label text="操作" class="heading controls" />
+                <ui:VisualElement class="line action"><ui:Label text="↑ ↓ ← →" class="key" /><ui:Label text="移動" /></ui:VisualElement>
+                <ui:VisualElement class="line action"><ui:Label text="W A S D" class="key" /><ui:Label text="移動" /></ui:VisualElement>
+                <ui:VisualElement class="line action"><ui:Label text="Space" class="key" /><ui:Label text="尾を固定" /></ui:VisualElement>
+                <ui:VisualElement class="line action"><ui:Label text="R" class="key" /><ui:Label text="やり直し" /></ui:VisualElement>
+            </ui:VisualElement>
+            <ui:VisualElement name="tail-controls">
+                <ui:Label text="尾の固定範囲" class="heading controls" />
+                <ui:VisualElement class="line action"><ui:Label text="←   A" class="key" /><ui:Label text="減らす" /></ui:VisualElement>
+                <ui:VisualElement class="line action"><ui:Label text="→   D" class="key" /><ui:Label text="増やす" /></ui:VisualElement>
+                <ui:VisualElement class="line action"><ui:Label text="Space / Enter" class="key" /><ui:Label text="確定" /></ui:VisualElement>
+                <ui:VisualElement class="line action"><ui:Label text="Esc" class="key" /><ui:Label text="取り消す" /></ui:VisualElement>
+            </ui:VisualElement>
         </ui:VisualElement>
         <ui:VisualElement name="overlay">
             <ui:VisualElement name="dialog">

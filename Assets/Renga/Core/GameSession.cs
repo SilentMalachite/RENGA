@@ -59,13 +59,17 @@ namespace Renga.Core
             Snapshot = new GameSnapshot(this.snake, this.blocks, food, heading);
         }
 
-        public TurnResult Deposit()
+        public int AvailableTail => snake.Count - RetainedLength;
+
+        public TurnResult Deposit() => Deposit(AvailableTail);
+
+        public TurnResult Deposit(int count)
         {
             var before = Snapshot;
-            if (before.Status != GameStatus.Playing || snake.Count <= RetainedLength)
+            if (before.Status != GameStatus.Playing || count < 1 || count > AvailableTail)
                 return new TurnResult(TurnOutcome.Ignored);
 
-            FixTailFrom(RetainedLength);
+            FixTailFrom(snake.Count - count);
             var (cleared, points) = ClearLines();
             Snapshot = new GameSnapshot(snake, blocks, before.Food, before.Heading,
                 before.Score + points, before.TurnCount + 1, clearedLineCount: before.ClearedLineCount + cleared);

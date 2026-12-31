@@ -17,6 +17,8 @@ namespace Renga.Presentation
 
         private string message = "入力待ち";
 
+        private int selectedTail;
+        internal bool IsSelectingTail => selectedTail > 0;
         public bool IsConfirmingRestart { get; private set; }
         public GameSnapshot Snapshot => session.Snapshot;
 
@@ -47,7 +49,7 @@ namespace Renga.Presentation
 
         public void TryMove(Direction direction)
         {
-            if (IsConfirmingRestart || Snapshot.Status != GameStatus.Playing)
+            if (IsSelectingTail || IsConfirmingRestart || Snapshot.Status != GameStatus.Playing)
                 return;
 
             var result = session.Move(direction);
@@ -94,8 +96,16 @@ namespace Renga.Presentation
             if (IsConfirmingRestart || Snapshot.Status != GameStatus.Playing)
                 return;
 
-            int count = Snapshot.Snake.Count - 3;
-            var result = session.Deposit();
+            if (!IsSelectingTail && session.AvailableTail > 1)
+            {
+                selectedTail = session.AvailableTail;
+                Render();
+                return;
+            }
+
+            int count = IsSelectingTail ? selectedTail : session.AvailableTail;
+            selectedTail = 0;
+            var result = session.Deposit(count);
             if (result.Outcome == TurnOutcome.Ignored)
                 message = "長さ4から固定可能";
             else if (result.ClearedLines > 0)
@@ -105,8 +115,24 @@ namespace Renga.Presentation
             Render();
         }
 
+        internal void AdjustTail(int delta)
+        {
+            if (!IsSelectingTail)
+                return;
+            selectedTail = Mathf.Clamp(selectedTail + delta, 1, session.AvailableTail);
+            Render();
+        }
+
+        internal void CancelDeposit()
+        {
+            selectedTail = 0;
+            Render();
+        }
+
         public void OpenRestartConfirmation()
         {
+            if (IsSelectingTail)
+                return;
             IsConfirmingRestart = true;
             RenderDialog();
         }
@@ -126,6 +152,7 @@ namespace Renga.Presentation
         internal void StartGame(IFoodRandom random)
         {
             session = new GameSession(random);
+            selectedTail = 0;
             IsConfirmingRestart = false;
             message = "入力待ち";
             Render();
@@ -149,13 +176,15 @@ namespace Renga.Presentation
         private void Render()
         {
             var state = Snapshot;
-            board.Render(state);
+            board.Render(state, selectedTail);
+            screen.EnableInClassList("selecting", IsSelectingTail);
             screen.Q<Label>("score").text = state.Score.ToString();
             screen.Q<Label>("lines").text = state.ClearedLineCount.ToString();
             screen.Q<Label>("turns").text = state.TurnCount.ToString();
             screen.Q<Label>("length").text = state.Snake.Count.ToString();
-            screen.Q<Label>("available").text = (state.Snake.Count - 3).ToString();
-            screen.Q<Label>("status").text = message;
+            screen.Q<Label>("available").text = session.AvailableTail.ToString();
+            screen.Q<Label>("status").text = IsSelectingTail
+                ? $"尾を{selectedTail}マス固定" : message;
             RenderDialog();
         }
 

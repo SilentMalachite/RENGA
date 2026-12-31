@@ -21,6 +21,20 @@ namespace Renga.Presentation
                 return;
             }
 
+            if (controller.IsSelectingTail)
+            {
+                if (keyboard.escapeKey.wasPressedThisFrame)
+                    controller.CancelDeposit();
+                else if (keyboard.spaceKey.wasPressedThisFrame || keyboard.enterKey.wasPressedThisFrame ||
+                         keyboard.numpadEnterKey.wasPressedThisFrame)
+                    controller.TryDeposit();
+                else if (keyboard.leftArrowKey.wasPressedThisFrame || keyboard.aKey.wasPressedThisFrame)
+                    controller.AdjustTail(-1);
+                else if (keyboard.rightArrowKey.wasPressedThisFrame || keyboard.dKey.wasPressedThisFrame)
+                    controller.AdjustTail(1);
+                return;
+            }
+
             if (keyboard.rKey.wasPressedThisFrame)
                 controller.OpenRestartConfirmation();
             else if (keyboard.spaceKey.wasPressedThisFrame)

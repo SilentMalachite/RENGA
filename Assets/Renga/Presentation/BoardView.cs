@@ -10,7 +10,7 @@ namespace Renga.Presentation
 
         public BoardView(VisualElement board) => this.board = board;
 
-        public void Render(GameSnapshot snapshot)
+        public void Render(GameSnapshot snapshot, int selectedTail = 0)
         {
             if (pieces == null)
                 Build(snapshot.Width, snapshot.Height);
@@ -28,6 +28,11 @@ namespace Renga.Presentation
 
             for (int i = 1; i < snapshot.Snake.Count; i++)
             {
+                if (i >= snapshot.Snake.Count - selectedTail)
+                {
+                    Mark(snapshot.Snake[i], "preview").Add(Element("inset"));
+                    continue;
+                }
                 var segment = Mark(snapshot.Snake[i], i < 3 ? "body" : "candidate");
                 if (i >= 3)
                     segment.Add(Element("stripe"));

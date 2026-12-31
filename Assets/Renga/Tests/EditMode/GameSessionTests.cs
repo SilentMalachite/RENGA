@@ -301,6 +301,32 @@ namespace Renga.Core.Tests
             AssertCollision(game, Direction.South, CollisionReason.Block);
         }
 
+        [Test]
+        public void Deposit_PartialFixesOnlyLastSegmentsInSnakeOrder()
+        {
+            var snake = new[] { new Cell(5, 2), new Cell(4, 2), new Cell(3, 2),
+                new Cell(3, 1), new Cell(3, 0), new Cell(4, 0) };
+            var game = new GameSession(new FixedRandom(0), snake, Direction.East, new Cell(0, 0));
+            var before = game.Snapshot;
+            foreach (int invalid in new[] { -1, 0, 4 })
+            {
+                Assert.That(game.Deposit(invalid).Outcome, Is.EqualTo(TurnOutcome.Ignored));
+                Assert.That(game.Snapshot, Is.SameAs(before));
+            }
+
+            Assert.That(game.Deposit(2).Outcome, Is.EqualTo(TurnOutcome.Deposited));
+            Assert.That(game.Snapshot.Snake, Is.EqualTo(new[] { snake[0], snake[1], snake[2], snake[3] }));
+            Assert.That(game.Snapshot.Blocks, Is.EquivalentTo(new[] { snake[4], snake[5] }));
+            Assert.That(game.Snapshot.Food, Is.EqualTo(before.Food));
+            Assert.That(game.Snapshot.Heading, Is.EqualTo(before.Heading));
+            Assert.That(game.Snapshot.Score, Is.Zero);
+            Assert.That(game.Snapshot.TurnCount, Is.EqualTo(1));
+            Assert.That(game.AvailableTail, Is.EqualTo(1));
+            Assert.That(game.Deposit(2).Outcome, Is.EqualTo(TurnOutcome.Ignored));
+            Assert.That(game.Move(Direction.East).Outcome, Is.EqualTo(TurnOutcome.Moved));
+            Assert.That(game.Snapshot.Blocks.Count, Is.EqualTo(2));
+        }
+
         private static void AssertDepositIgnored(GameSession game)
         {
             var before = game.Snapshot;
