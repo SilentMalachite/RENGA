@@ -1,0 +1,327 @@
+# RENGA Implementation Plan — Unity 6 / v0.1
+
+> 実装担当者へ：AGENTS.mdを先に読み、各タスクをチェックボックスで追跡する。利用可能なら superpowers:executing-plans を使用し、タスク単位でテスト・差分レビューを行う。サブエージェントはユーザーが許可した場合のみ使用する。
+
+**Goal:** 蛇の胴体を固定ブロックに変え、横一列を消して得点を稼ぐオリジナルのターン制2DゲームRENGAの初版を完成させる。
+
+**Architecture:** Unity非依存のCoreに盤面・ルール・得点を閉じ込め、Unity側の入力・UIはCoreへコマンドを渡して状態を描画する。Coreの決定論的テストを先に整え、UIとEditorの検証を後から積み上げる。
+
+**Tech Stack:** Unity 6（6000.x）、C#、2D URP、Runtime UI Toolkit、Input System、Unity Test Framework、Git、利用可能な場合はUnity CLI / Unity Pipeline。
+
+**Spec:** AGENTS.md（特に第4節）。ゲームの仕様はAGENTS.mdを正本とする。
+
+## 全体制約
+
+- 12×12、初期蛇長3、餌1、四方向移動、ターン制（入力ごとに1操作）。固定後に頭から3マスを残す。
+- 横一列の固定ブロックを同時消去。重力なし。餌10点、n行同時消去100×n²点。
+- 初版はスコアアタック。macOS先行、Windowsを意識。クラウド、広告、課金、ランキング、セーブ、時間制、音必須の演出を追加しない。
+- CoreはUnityEngine非依存。データと描画を分離。外部依存を増やさない。
+- 既存ゲームの固有素材・レベル等は持ち込まず、原創の幾何学的UIを実装する。
+- 開始時にユーザーの未コミット変更を確認。プロジェクト作成・パッケージ追加・ライセンス同意等は許可を得る。完了したチェックだけにチェックを入れる。
+
+## ファイル構成（新規・既存の状況に合わせて作成）
+
+```text
+RENGA/
+  AGENTS.md
+  PLAN.md
+  Assets/
+    Renga/
+      Core/
+        Renga.Core.asmdef
+        Cell.cs
+        GameTypes.cs
+        GameSession.cs
+        FoodRandom.cs
+      Presentation/
+        Renga.Presentation.asmdef
+        RengaController.cs
+        BoardView.cs
+        RengaInput.cs
+        UI/
+          Renga.uxml
+          Renga.uss
+          RengaPanelSettings.asset
+      Scenes/
+        Main.unity
+      Tests/
+        EditMode/
+          Renga.Core.Tests.asmdef
+          GameSessionTests.cs
+        PlayMode/
+          Renga.PlayMode.Tests.asmdef
+          RengaIntegrationTests.cs
+  Packages/
+  ProjectSettings/
+  .gitignore
+```
+
+Unityが生成する.metaは対応するファイルとともに管理する。asmdef参照はCore←Presentation、Core←Core.Tests、Presentation/Core←PlayMode.Testsとする。Presentationとテスト用assemblyから必要なパッケージのassemblyを参照する。主要ファイル名を変更する場合は計画との対応を記録する。
+
+## Coreのインターフェース契約
+
+以下は実装時に維持する公開契約。Unityの言語バージョンにより同等な構文を使用してよい。
+
+```csharp
+namespace Renga.Core
+{
+    public enum Direction { North, East, South, West }
+    public enum GameStatus { Playing, GameOver, BoardFull }
+    public enum TurnOutcome { Moved, Grew, Deposited, Ignored, Collision, BoardFilled }
+    public enum CollisionReason { None, Boundary, Block, Body }
+
+    // 値等価な座標型。XとYは読み取り専用。
+    public readonly struct Cell : System.IEquatable<Cell>
+    {
+        // public Cell(int x, int y)
+        // public int X { get; }
+        // public int Y { get; }
+        // Equals / GetHashCode を実装する。
+    }
+
+    public interface IFoodRandom
+    {
+        int NextIndex(int count); // 0 <= 戻り値 < count。count > 0の場合のみ呼ぶ
+    }
+
+    // TurnResult: Outcome, Collision, ClearedRows, ScoreDelta (読み取り専用)
+    // GameSnapshot: Width, Height, Snake (頭→尾), Blocks, Food (Cell?),
+    //   Heading, Score, ClearedRowCount, TurnCount, Status, Collision (読み取り専用)
+    // GameSession:
+    //   public GameSession(IFoodRandom random)
+    //   public GameSnapshot Snapshot { get; }
+    //   public TurnResult Move(Direction direction)
+    //   public TurnResult Deposit()
+}
+```
+
+GameSessionは生成時に標準の新規ゲームを開始。リスタートは新しいGameSessionの生成で行う。テスト用の任意状態はCore assembly内部の検証付き初期化手段で構築し、テストassemblyにのみInternalsVisibleToで公開する。公開APIから任意状態を変更する裏口は作らない。長さ3以上、蛇の連続性と重複なし、座標範囲、ブロック・餌との非重複を検証する。スナップショットはコピーまたは変更不能なコレクションとして渡す。インデックス選択前に空きセルをy昇順、次いでx昇順に列挙して同じシードで再現できるようにする。
+
+## 検証の共通手順
+
+プロジェクトルートで適用。使用中のUnity CLI/パッケージ版で各コマンドのhelpを確認し、公式スキルの指示を優先する。
+
+```bash
+git status --short
+unity --version
+unity status --until-ready
+unity command console status --caller plugin --skill unity-pipeline
+unity command test run --mode editor --caller plugin --skill unity-pipeline
+unity command test run --mode playmode --async-tests true --caller plugin --skill unity-pipeline
+unity command test status --detail failures --caller plugin --skill unity-pipeline
+```
+
+テスト前に必要なら `unity recompile` を実行して成功を確認する。Play Modeテストは完了までstatusを確認する。接続できない場合はUnity Test Runner GUIで検証可能だが、直接接続が不成功であることは報告し、ユーザーが同意するまでは別Editorを起動するなどの代替操作を勝手に行わない。コンソールの既存ログを消去しない。結果は各タスク末尾に実績として記録する。
+
+---
+
+## M0 — プロジェクト基盤
+
+**成果:** Unity 6の空プロジェクトでCore、Presentation、テストassemblyがコンパイルできる。
+
+**Files:** AGENTS.md、PLAN.md、.gitignore、Packages/manifest.json（パッケージ管理経由）、ProjectSettings/ProjectVersion.txt（Unity生成）、各asmdef。
+
+- [x] 既存プロジェクトの有無、Unity Editor版、作業対象ルート、Gitの状態を確認する。新規ならUnity HubでRENGAの2D URPプロジェクトを作成する案を提示し、許可後に作成する。既存ならその版・設定を尊重する。
+- [x] 公式Input SystemとTest Frameworkの有無・対応バージョンを確認し、必要なものを許可後にPackage Managerまたは公式CLIで追加する。
+- [x] 直接操作が必要なら、公式Unity Pipelineの導入許可を得てインストールし、対象Editorがreadyになることを確認する。
+- [ ] Assets/Renga以下のディレクトリとasmdefを作成する。CoreはNo Engine Referencesを有効化し、テストassemblyを正しく分類する。
+- [ ] 健全性テストとしてEdit Modeで単純なNUnit Assertが実行できることを確認する。不要になった仮テストは次のタスクでルールテストに置き換える。
+- [ ] Unity生成物がGit対象外、Assetsと.metaが対象内であることを確認。復元点を確保し、許可があればコミットする。
+
+**受入条件:** コンパイルエラー0、Edit Modeテスト実行可能、利用Unity版が記録済み。
+
+**実績:** 2026-12-31 環境確認済み。既存のRENGAルートでUnity 6000.7.0f1（URP 2D 17.7.0）、Input System 6.7.0、Test Framework 1.9.0、Pipeline 1.2.0を確認。Unity CLI 1.4.0で対象Editorはready。コンパイル失敗なし、エラー0件、既存のMetalシェーダー警告1件（PathTracing.hlsl:244）。Git未初期化。基盤作成、再コンパイル、Edit Modeの健全性テスト、復元点の確保は未実施。
+
+## M1 — 盤面と新規ゲーム
+
+**Files:** Cell.cs、GameTypes.cs、GameSession.cs、FoodRandom.cs、GameSessionTests.cs。
+
+**Interfaces:** Cellの値等価、IFoodRandom、GameSnapshot、GameSessionのコンストラクターとSnapshot。
+
+- [ ] 以下のテストを記述し、未実装で失敗することを確認する。
+  - NewGame_HasExpectedInitialState: 12×12、蛇(5,5),(4,5),(3,5)、東、餌1、固定0、得点0、消去0、ターン0、Playing。
+  - Food_NeverOverlapsOccupiedCells: 全空き候補の先頭・末尾を選ばせ、盤面内かつ蛇と重複しないこと。
+  - Snapshot_CannotMutateSession: 取得した状態を通じて内部の蛇・ブロックを変更できないこと。
+  - Cell_ValueEquality: 同じ座標の値等価と辞書/集合の重複排除。
+- [ ] 最小実装。空き候補は以下の順で列挙する。SnakeはList<Cell>、BlocksはHashSet<Cell>等で管理し公開時に保護する。
+
+```text
+for y = 0..11:
+  for x = 0..11:
+    if (x,y) is neither Snake nor Blocks:
+      add to freeCells
+Food = freeCells[random.NextIndex(freeCells.Count)]
+```
+
+- [ ] 上記テストを実行し全件成功させる。初期状態の3セル、餌1、成長・固定に必要な不変条件を確認する。
+- [ ] 差分レビュー・実績更新。許可があればコミット。
+
+**受入条件:** 新規ゲームの状態が再現可能で、UIなしで検証できる。
+
+**実績:** 未着手。
+
+## M2 — 移動、成長、衝突
+
+**Files:** GameSession.cs、GameTypes.cs、GameSessionTests.cs。
+
+**Interfaces:** Move(Direction) → TurnResult、Status、Collision、ScoreDelta。
+
+- [ ] 失敗するテストを書く。すべてそれぞれ初期状態または妥当なテスト用状態から開始する。
+
+| テスト | 事前状態 / 操作 | 期待 |
+|---|---|---|
+| Move_UpdatesSnakeAndTurn | 初期状態、餌は進行先以外、東 | 頭(6,5)、尾(4,5)、長3、ターン1 |
+| Move_RejectsReverse | 初期状態、西 | Ignored、全状態不変 |
+| Food_GrowsAndScores | 餌(6,5)、東 | 長4、+10点、ターン1、空きへ新しい餌 |
+| Collision_Boundary | 頭(11,5)、東 | GameOver、Boundary、盤面・ターン・向き・得点保持 |
+| Collision_Block | 初期頭の北(5,6)に固定ブロック、北 | GameOver、Block、移動なし |
+| Collision_Body | 蛇[(5,5),(5,4),(4,4),(4,5),(4,6)]、北向きで西 | GameOver、Body |
+| Move_AllowsVacatingTail | 蛇[(5,5),(5,4),(4,4),(4,5)]、北向き、西、餌は別 | 頭(4,5)、重複なし、長4 |
+| BoardFull_EndsWhenNoFoodSpace | 蛇が盤面を1セル（隣接餌）以外すべて占有する妥当な経路、餌へ移動 | BoardFull、餌なし、+10、ターン+1 |
+| Ended_IgnoresCommands | 終了後にMove | Ignored、不変 |
+
+- [ ] 逆入力・終端を最初に処理し、移動先の衝突判定を更新前に実施する。
+
+```text
+if status != Playing or direction == opposite(heading): return Ignored
+target = head + directionVector
+growing = food == target
+if target outside board: return collision(Boundary)
+if target in blocks: return collision(Block)
+if target in snake and not (not growing and target == tail):
+    return collision(Body)
+insert target as head
+if not growing: remove last
+heading = direction
+turnCount++
+if growing:
+    score += 10
+    spawn food from free cells, or set BoardFull if none
+return outcome with delta
+```
+
+- [ ] 全Edit Modeテストを再実行し、成長時以外は蛇長一定、失敗時のスナップショットが規定どおりであることを確認する。
+- [ ] 差分レビュー・実績更新。許可があればコミット。
+
+**受入条件:** フレーム時間やUnity参照なしで、移動・成長・すべての衝突規則が確定する。
+
+**実績:** 未着手。
+
+## M3 — 胴体固定と横列消去
+
+**Files:** GameSession.cs、GameTypes.cs、GameSessionTests.cs。
+
+**Interfaces:** Deposit() → TurnResult。前タスクのSnapshot契約を利用する。
+
+- [ ] 以下のテストを追加し、未実装の段階で失敗を確認する。
+
+| テスト | 事前状態 / 操作 | 期待 |
+|---|---|---|
+| Deposit_KeepsFirstThree | 長7、Space相当 | 先頭3・向き保持、尾側4セル固定、1ターン、得点不変 |
+| Deposit_MinLengthIgnored | 長3、Deposit | Ignored、ターン・盤面不変 |
+| Deposit_FoodUnchanged | 長4以上、餌は別セル | 餌位置不変 |
+| Clear_OneFullRow | 固定済み(0..10,0)、蛇[(11,3),(11,2),(11,1),(11,0)] | Depositで行0が空に、+100、行数+1 |
+| Clear_TwoRowsTogether | 固定済みx=0..10のy=0,1、蛇[(11,4),(11,3),(11,2),(11,1),(11,0)] | 2行同時に消去、+400、行数+2、1ターン |
+| Clear_NoGravity | 上記1行テストに固定セル(0,2)追加 | (0,2)はその場、(0,1)へ移動しない |
+| Clear_SnakeAndFoodAreNotBlocks | 行が蛇・餌を含めて埋まるが固定ブロックだけでは12未満 | 消去なし |
+| Clear_IncompleteRowStays | 1セル以上空きが残る行 | 固定ブロックを保持 |
+| Deposit_EndedIgnored | 終了状態でDeposit | Ignored、全状態不変 |
+
+- [ ] 実装は固定→全行抽出→同時消去→加点を1アクションにまとめる。
+
+```text
+if status != Playing or snake.Count <= 3: return Ignored
+for each cell in snake after first three: blocks.Add(cell)
+remove those tail cells from snake
+rows = all y where every x has blocks.Contains(Cell(x,y))
+for each y in rows: remove all blocks on that row
+scoreDelta = 100 * rows.Count * rows.Count
+score += scoreDelta
+clearedRowCount += rows.Count
+turnCount++
+return Deposited with cleared rows and score delta
+```
+
+- [ ] Edit Mode全件を実行。固定候補だけが固定化され、餌と残した蛇が影響を受けないことを確認する。
+- [ ] 差分レビュー・実績更新。許可があればコミット。
+
+**受入条件:** 蛇を配置手段とする独自ループがCoreだけで完結する。
+
+**実績:** 未着手。
+
+## M4 — Unity画面と描画
+
+**Files:** RengaController.cs、BoardView.cs、Renga.uxml、Renga.uss、RengaPanelSettings.asset、Main.unity、RengaIntegrationTests.cs。
+
+**Interfaces:** BoardView.Render(GameSnapshot snapshot)、RengaControllerはGameSessionを保持し読み取り専用の現在状態を公開する。
+
+- [ ] UI Toolkitで日本語のHUD（得点、行数、ターン、蛇長、固定可能数、状態、操作ヒント）と中央の盤面コンテナを定義する。盤面は12行×12セル、正方形を維持させる。
+- [ ] BoardViewは144個のセルを初期構築し、各セルのクラスをsnapshotで更新する。描画は上の行からy=11→0、x=0→11。ヘッド方向マーカー、保持胴体、固定候補、餌、ブロック、空きの状態を区別する。
+- [ ] RengaControllerの初期化でGameSessionを生成し、描画を1回呼ぶ。スナップショット以外から盤面を推論しない。
+- [ ] Play Modeテストに MainScene_Renders144Cells、HUD_ReflectsInitialState、Board_CellMappingIsCorrect を追加し、初期状態と座標原点を確認する。Coreのテストも再実行する。
+- [ ] Unity EditorでMainシーンにUIDocumentとPanelSettings、RengaControllerを接続し、シーンを保存する。1280×720とウィンドウリサイズで文字・盤面が見切れないこと、日本語文字が欠けないことを確認する。
+- [ ] 差分レビュー・実績更新。許可があればコミット。
+
+**受入条件:** Unity上に正しい初期盤面・HUDが表示され、固定候補を色以外でも識別できる。
+
+**実績:** 未着手。
+
+## M5 — 入力・終了・リスタート
+
+**Files:** RengaInput.cs、RengaController.cs、BoardView.cs、Renga.uxml、Renga.uss、RengaIntegrationTests.cs。
+
+**Interfaces:** RengaController.TryMove(Direction)、TryDeposit()、OpenRestartConfirmation()、ConfirmRestart()、CancelRestart()。入力アダプターはControllerを呼び、複数キー同時入力の優先順位を固定する。
+
+- [ ] Input Systemの押下エッジを利用。例えばKeyboard.currentのwasPressedThisFrameで矢印/WASD/Space/R/Enter/Escを読み、1フレーム最大1コマンドとする。キーの優先順位は確認中Enter→Esc、それ以外R→Space→北→東→南→西。同一方向の別キー同時押しも1操作とする。フォーカス喪失中はゲーム入力を処理しない。
+- [ ] Controllerに入力処理を集約し、ルール適用後にモデルを再描画する。無効な固定、餌取得、列消去、衝突理由は状態ラベルに分かりやすく示す。時間だけでモデルを変更しない。
+- [ ] GameOver/BoardFullは終了表示とスコアを出し、移動・固定を受理しない。Rで確認を開く。確認中はEnter/Escだけを処理し、確定時は新しいGameSessionを作り描画、キャンセル時は状態保持。
+- [ ] Play Mode統合テスト MoveCommand_UpdatesBoardAndHUD、DepositCommand_ReflectsFixedCells、Restart_CancelPreservesState、Restart_ConfirmResets、Ended_InputDoesNotChangeBoard を追加して検証する。Coreを含めた全テストを実行。
+- [ ] 実際のキーボードで単発押下、無入力10秒、長押し2秒、逆方向、Space、R/Esc/Enterを確認する。無入力・長押しで不要な追加ターンが発生しないことを記録する。
+- [ ] 差分レビュー・実績更新。許可があればコミット。
+
+**受入条件:** 一連のゲームプレイが開始から終了・再開までキーボードで完結する。
+
+**実績:** 未着手。
+
+## M6 — 初版の遊びやすさ・ビルド・最終検証
+
+**Files:** Main.unity、Renga.uxml、Renga.uss、BoardView.cs、ビルド設定、PLAN.md（実績）。
+
+- [ ] 3回以上のプレイを行い、少なくとも移動→餌→成長→固定がつながることを確認する。列消去は決定論的なCore/統合テストでも必ず確認する。操作や固定候補を理解しにくい場合は仕様を変えず表示で改善する。
+- [ ] 画面サイズ、フォーカス復帰、色の識別、方向マーカー、日本語の表示、音なしで全情報が得られることを確認する。演出は短い視覚フィードバックに限定し、ターン規則に影響させない。
+- [ ] 全Edit Mode・Play Modeテストを実行し結果を記録する。コンソールに未解決の例外やコンパイルエラーがないことを確認する。
+- [ ] Mainシーンをビルド対象に登録する。許可のあるローカル出力先でmacOSビルドを作り起動する。署名・配布・外部公開は行わない。
+- [ ] Windowsについては手元の対応Editorモジュールと環境で可能な場合だけビルド・実機動作を検証する。未導入モジュールの無断追加はしない。未検証なら明記。
+- [ ] Git差分、.meta、生成物の除外、不要な仮コード、追加パッケージ、ライセンス情報を点検する。成果と既知の問題を日本語で報告する。
+- [ ] PLAN.mdに各タスクの検証実績を残し、許可があれば初版のコミットを作成する。
+
+**受入条件:** AGENTS.md第7節に適合。macOSで操作可能なv0.1ビルド、テスト結果と未検証事項の明示。
+
+**実績:** 未着手。
+
+---
+
+## 初版後に検討する機能（現時点では実装対象外）
+
+- 固定する長さを選ぶ機能、固定プレビュー、ターンのUndo。
+- 盤面サイズや難易度の選択、目標行数、固定パターンによるチャレンジ。
+- 効果音・BGM・カラーテーマ、タッチ操作、ゲームパッド対応。
+- Windows向け実機検証や配布。いずれも初版が成立してから優先順位を決める。
+
+## 初回ハンドオフ
+
+CodexでUnityプロジェクトのルートを開き、次のように依頼する。
+
+> AGENTS.mdとPLAN.mdを読んでください。まずM0の環境確認だけを行い、既存プロジェクト、Unityのバージョン、必要なパッケージ、Git、Unity Editor接続の状態を報告してください。環境変更が必要なら先に承認を求めてください。準備完了後はM1から一つずつ実装し、各マイルストーンのテスト結果と差分を報告してください。ユーザーの確認なしに全マイルストーンを一括実装しないでください。
+
+## 進捗記録
+
+| マイルストーン | 状態 |
+|---|---|
+| M0 基盤 | 環境確認済み・基盤作成待ち |
+| M1 盤面・初期化 | 未着手 |
+| M2 移動・成長・衝突 | 未着手 |
+| M3 固定・列消去 | 未着手 |
+| M4 UI表示 | 未着手 |
+| M5 入力・終了・再開 | 未着手 |
+| M6 ビルド・検証 | 未着手 |
