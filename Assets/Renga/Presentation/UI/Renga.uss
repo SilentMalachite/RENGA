@@ -63,6 +63,26 @@
 }
 .inset { width: 58%; height: 58%; border-width: 2px; border-color: #934916; border-radius: 3px; }
 #playfield { flex-shrink: 0; }
+#objective {
+    position: absolute;
+    top: -62px;
+    left: 42px;
+    right: 42px;
+    justify-content: space-between;
+}
+#screen #goal { font-size: 18px; -unity-font-style: bold; }
+#screen #progress { font-size: 15px; color: var(--green); }
+#screen .mode-key {
+    background-color: #ddebdc;
+    border-radius: 7px;
+    padding: 8px 12px;
+    font-size: 16px;
+}
+#modes { position: absolute; top: 124px; width: 430px; visibility: hidden; }
+#dialog.choosing #modes { visibility: visible; }
+#screen #dialog.choosing #dialog-keys { margin-top: 306px; }
+#screen #modes Label { padding: 10px 16px; border-radius: 8px; }
+#screen #modes Label.chosen { color: var(--paper); background-color: var(--green); -unity-font-style: bold; }
 #combo-bar {
     position: absolute;
     top: 332px;
@@ -117,7 +137,7 @@
     justify-content: center;
 }
 #dialog {
-    width: 464px;
+    width: 500px;
     padding: 32px;
     align-items: center;
     background-color: var(--paper);

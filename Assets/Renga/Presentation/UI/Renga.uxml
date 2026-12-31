@@ -19,6 +19,11 @@
             <ui:VisualElement class="line status"><ui:VisualElement class="dot" /><ui:Label name="status" /></ui:VisualElement>
         </ui:VisualElement>
         <ui:VisualElement name="playfield">
+            <ui:VisualElement name="objective" class="line">
+                <ui:Label name="goal" />
+                <ui:Label name="progress" />
+                <ui:Label text="M  モード選択" class="mode-key" />
+            </ui:VisualElement>
             <ui:VisualElement name="board" />
             <ui:VisualElement name="combo-bar" class="line">
                 <ui:Label name="combo" />
@@ -50,6 +55,14 @@
             <ui:VisualElement name="dialog">
                 <ui:Label name="dialog-title" />
                 <ui:Label name="dialog-detail" />
+                <ui:VisualElement name="modes">
+                    <ui:Label />
+                    <ui:Label />
+                    <ui:Label />
+                    <ui:Label />
+                    <ui:Label />
+                    <ui:Label />
+                </ui:VisualElement>
                 <ui:Label name="dialog-keys" />
             </ui:VisualElement>
         </ui:VisualElement>

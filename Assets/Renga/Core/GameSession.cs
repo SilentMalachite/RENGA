@@ -18,13 +18,26 @@ namespace Renga.Core
         private readonly IFoodRandom random;
         private readonly List<Cell> snake;
         private readonly HashSet<Cell> blocks;
+        public Stage Mode { get; }
+        public int Deposits { get; private set; }
+        public int RowsCleared { get; private set; }
+        public int ColumnsCleared { get; private set; }
+        public bool DepositLimitReached => Mode == Stage.LimitedDeposits && Deposits >= 3;
+        private int foodLimit = FoodCount;
+
         public GameSnapshot Snapshot { get; private set; }
 
-        public GameSession(IFoodRandom random)
+        public GameSession(IFoodRandom random) : this(random, Stage.ScoreAttack) { }
+
+        public GameSession(Stage mode) : this(new FoodRandom(), mode) { }
+
+        private GameSession(IFoodRandom random, Stage mode)
         {
+            Mode = mode;
             this.random = random ?? throw new ArgumentNullException(nameof(random));
             snake = new List<Cell> { new Cell(5, 2), new Cell(4, 2), new Cell(3, 2) };
             blocks = new HashSet<Cell>();
+            StageLayout.SetUp(mode, blocks, foods);
             RefreshFood();
             Snapshot = new GameSnapshot(snake, blocks, foods, Direction.East);
         }
@@ -72,9 +85,10 @@ namespace Renga.Core
         public TurnResult Deposit(int count)
         {
             var before = Snapshot;
-            if (before.Status != GameStatus.Playing || count < 1 || count > AvailableTail)
+            if (before.Status != GameStatus.Playing || DepositLimitReached || count < 1 || count > AvailableTail)
                 return new TurnResult(TurnOutcome.Ignored);
 
+            Deposits++;
             FixTailFrom(snake.Count - count);
             return FinishTurn(before.Heading, TurnOutcome.Deposited);
         }
@@ -119,6 +133,8 @@ namespace Renga.Core
             if (cut >= 0)
                 FixTailFrom(cut);
             blocks.RemoveWhere(OnLine);
+            RowsCleared += rows;
+            ColumnsCleared += columns;
             return (cleared, (160 * rows + 80 * columns) * cleared);
         }
 
@@ -141,6 +157,8 @@ namespace Renga.Core
                 return Collide(CollisionReason.Body);
 
             bool growing = foods.Remove(target);
+            if (growing && Mode == Stage.LastFood)
+                foodLimit--;
             snake.Insert(0, target);
             if (!growing)
                 snake.RemoveAt(snake.Count - 1);
@@ -163,10 +181,31 @@ namespace Renga.Core
             if (outcome == TurnOutcome.Grew)
                 points += 10;
 
+            int turns = before.TurnCount + 1;
+            var status = filled ? GameStatus.BoardFull : StageStatus(turns);
             Snapshot = new GameSnapshot(snake, blocks, foods, heading, before.Score + points,
-                before.TurnCount + 1, filled ? GameStatus.BoardFull : GameStatus.Playing,
+                turns, status,
                 clearedLineCount: before.ClearedLineCount + cleared, comboCount: combo, comboTurnsLeft: turnsLeft);
             return new TurnResult(filled ? TurnOutcome.BoardFilled : outcome, scoreDelta: points, clearedLines: cleared);
+        }
+
+        private GameStatus StageStatus(int turns)
+        {
+            bool won = Mode switch
+            {
+                Stage.Column => ColumnsCleared > 0,
+                Stage.Timed => RowsCleared + ColumnsCleared >= 2,
+                Stage.BothAxes => RowsCleared > 0 && ColumnsCleared > 0,
+                Stage.LimitedDeposits or Stage.LastFood => blocks.Count == 0,
+                _ => false
+            };
+            if (won)
+                return GameStatus.StageCleared;
+            if (Mode == Stage.Timed && turns >= 20)
+                return GameStatus.StageFailed;
+            if (Mode == Stage.LastFood && foodLimit == 0 && AvailableTail == 0)
+                return GameStatus.StageFailed;
+            return GameStatus.Playing;
         }
 
         private TurnResult Collide(CollisionReason reason)
@@ -223,7 +262,7 @@ namespace Renga.Core
         {
             var reached = ReachableCells();
             foods.RemoveAll(cell => !reached.Contains(cell));
-            if (foods.Count == FoodCount)
+            if (foods.Count == foodLimit)
                 return;
 
             var freeCells = new List<Cell>(BoardWidth * BoardHeight - snake.Count - blocks.Count);
@@ -237,9 +276,11 @@ namespace Renga.Core
                 }
             }
 
-            while (foods.Count < FoodCount && freeCells.Count > 0)
+            while (foods.Count < foodLimit && freeCells.Count > 0)
             {
-                int index = random.NextIndex(freeCells.Count);
+                int index = Mode == Stage.ScoreAttack
+                    ? random.NextIndex(freeCells.Count)
+                    : StageLayout.FoodIndex(Mode, freeCells);
                 foods.Add(freeCells[index]);
                 freeCells.RemoveAt(index);
             }

@@ -21,6 +21,80 @@ namespace Renga.Core.Tests
             }
         }
 
+        private static void Play(GameSession game, string moves)
+        {
+            foreach (char key in moves)
+            {
+                var result = key == ' ' ? game.Deposit() : game.Move(key switch
+                {
+                    'w' => Direction.North, 's' => Direction.South,
+                    'a' => Direction.West, 'd' => Direction.East,
+                    _ => throw new ArgumentException(nameof(moves))
+                });
+                Assert.That(result.Outcome, Is.Not.EqualTo(TurnOutcome.Collision), moves);
+                Assert.That(result.Outcome, Is.Not.EqualTo(TurnOutcome.Ignored), moves);
+            }
+        }
+
+        [TestCase(Stage.Column, "wddddd")]
+        [TestCase(Stage.Timed, "dddsdddw")]
+        [TestCase(Stage.BothAxes, "dddwawawaa")]
+        [TestCase(Stage.LimitedDeposits, "ddds saaaaw wwwddddw")]
+        [TestCase(Stage.LastFood, "sddwwwddds")]
+        public void Stage_WinningRouteStopsInput(Stage mode, string moves)
+        {
+            var game = new GameSession(mode);
+            Assert.That(game.Snapshot.Foods.Count, Is.EqualTo(2));
+            Play(game, moves);
+            Assert.That(game.Snapshot.Status, Is.EqualTo(GameStatus.StageCleared));
+            if (mode == Stage.BothAxes)
+            {
+                Assert.That(game.ColumnsCleared, Is.EqualTo(1));
+                Assert.That(game.RowsCleared, Is.EqualTo(1));
+            }
+            if (mode == Stage.LimitedDeposits || mode == Stage.LastFood)
+                Assert.That(game.Snapshot.Blocks, Is.Empty);
+            AssertIgnored(game, Direction.North);
+            AssertDepositIgnored(game);
+        }
+
+        [Test]
+        public void TimedStage_LastTurnCanWinOrExpire()
+        {
+            var game = new GameSession(Stage.Timed);
+            Play(game, "dddw" + "wasdwasd" + "sasd" + "dddw");
+            Assert.That(game.Snapshot.TurnCount, Is.EqualTo(20));
+            Assert.That(game.Snapshot.Status, Is.EqualTo(GameStatus.StageCleared));
+            game = new GameSession(Stage.Timed);
+            Play(game, "wasdwasdwasdwasdwasd");
+            Assert.That(game.Snapshot.Status, Is.EqualTo(GameStatus.StageFailed));
+            AssertIgnored(game, Direction.North);
+        }
+
+        [Test]
+        public void LimitedStage_RejectsFourthDeposit()
+        {
+            var game = new GameSession(Stage.LimitedDeposits);
+            Play(game, "ddd ssaaaaw wwwdd ddddw");
+            Assert.That(game.Deposits, Is.EqualTo(3));
+            Assert.That(game.AvailableTail, Is.GreaterThan(0));
+            Assert.That(game.Snapshot.Status, Is.EqualTo(GameStatus.Playing));
+            AssertDepositIgnored(game);
+        }
+
+        [Test]
+        public void LastFoodStage_DoesNotReplaceEatenFood()
+        {
+            var game = new GameSession(Stage.LastFood);
+            Play(game, "sd");
+            Assert.That(game.Snapshot.Foods.Count, Is.EqualTo(1));
+            Play(game, " dww");
+            Assert.That(game.Snapshot.Foods.Count, Is.EqualTo(1));
+            Play(game, "wd ");
+            Assert.That(game.Snapshot.Foods, Is.Empty);
+            Assert.That(game.Snapshot.Status, Is.EqualTo(GameStatus.StageFailed));
+        }
+
         [Test]
         public void NewGame_HasExpectedInitialState()
         {

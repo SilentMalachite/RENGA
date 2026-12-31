@@ -12,9 +12,23 @@ namespace Renga.Presentation
             if (!Application.isFocused || keyboard == null)
                 return;
 
+            bool enter = keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame;
+            if (controller.IsChoosingMode)
+            {
+                if (keyboard.escapeKey.wasPressedThisFrame || keyboard.mKey.wasPressedThisFrame)
+                    controller.CloseModes(false);
+                else if (enter)
+                    controller.CloseModes(true);
+                else if (keyboard.upArrowKey.wasPressedThisFrame || keyboard.wKey.wasPressedThisFrame)
+                    controller.BrowseModes(-1);
+                else if (keyboard.downArrowKey.wasPressedThisFrame || keyboard.sKey.wasPressedThisFrame)
+                    controller.BrowseModes(1);
+                return;
+            }
+
             if (controller.IsConfirmingRestart)
             {
-                if (keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame)
+                if (enter)
                     controller.ConfirmRestart();
                 else if (keyboard.escapeKey.wasPressedThisFrame)
                     controller.CancelRestart();
@@ -25,8 +39,7 @@ namespace Renga.Presentation
             {
                 if (keyboard.escapeKey.wasPressedThisFrame)
                     controller.CancelDeposit();
-                else if (keyboard.spaceKey.wasPressedThisFrame || keyboard.enterKey.wasPressedThisFrame ||
-                         keyboard.numpadEnterKey.wasPressedThisFrame)
+                else if (keyboard.spaceKey.wasPressedThisFrame || enter)
                     controller.TryDeposit();
                 else if (keyboard.leftArrowKey.wasPressedThisFrame || keyboard.aKey.wasPressedThisFrame)
                     controller.AdjustTail(-1);
@@ -35,7 +48,11 @@ namespace Renga.Presentation
                 return;
             }
 
-            if (keyboard.rKey.wasPressedThisFrame)
+            if (keyboard.mKey.wasPressedThisFrame)
+                controller.OpenModes();
+            else if (enter && controller.Snapshot.Status == GameStatus.StageCleared)
+                controller.AdvanceStage();
+            else if (keyboard.rKey.wasPressedThisFrame)
                 controller.OpenRestartConfirmation();
             else if (keyboard.spaceKey.wasPressedThisFrame)
                 controller.TryDeposit();

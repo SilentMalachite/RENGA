@@ -30,6 +30,41 @@ namespace Renga.PlayMode.Tests
             board = root.Q("board");
         }
 
+        [UnityTest]
+        public IEnumerator ModeMenu_CancelsRestartsAndAdvances()
+        {
+            var before = controller.Snapshot;
+            controller.OpenModes();
+            controller.TryMove(Direction.East);
+            controller.BrowseModes(1);
+            yield return null;
+            Assert.That(root.Q("modes").childCount, Is.EqualTo(6));
+            controller.CloseModes(false);
+            yield return null;
+            Assert.That(controller.Snapshot, Is.SameAs(before));
+            controller.OpenModes();
+            controller.BrowseModes(1);
+            controller.CloseModes(true);
+            yield return null;
+            var initial = controller.Snapshot;
+            controller.TryMove(Direction.North);
+            controller.OpenRestartConfirmation();
+            controller.ConfirmRestart();
+            Assert.That(controller.Snapshot.Foods, Is.EqualTo(initial.Foods));
+            Assert.That(controller.Snapshot.Blocks, Is.EquivalentTo(initial.Blocks));
+            controller.TryMove(Direction.North);
+            for (int i = 0; i < 5; i++)
+                controller.TryMove(Direction.East);
+            yield return null;
+            Assert.That(root.Q<Label>("dialog-title").text, Does.Contain("クリア"));
+            controller.AdvanceStage();
+            yield return null;
+            Assert.That(controller.Mode, Is.EqualTo(Stage.Timed));
+            Assert.That(controller.Snapshot.TurnCount, Is.Zero);
+            Assert.That(root.Q<Label>("goal").text, Does.Contain("20ターン"));
+            Assert.That(root.Q<Label>("progress").text, Does.Contain("残り20手"));
+        }
+
         [Test]
         public void MainScene_Renders72Cells()
         {

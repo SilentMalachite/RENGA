@@ -13,10 +13,19 @@ namespace Renga.Presentation
         private GameSession session;
         private VisualElement screen;
         private BoardView board;
-        private FontAsset font;
+        // UI Toolkit can retain text materials across Main scene reloads.
+        private static FontAsset font;
 
         private string message = "入力待ち";
 
+        private static readonly string[] Goals =
+        {
+            "スコアアタック", "縦を1列消す", "20ターン以内に2ライン消す",
+            "縦と横を各1回消す", "固定3回以内で全ブロックを消す", "餌の補充なしで全ブロックを消す"
+        };
+        private int menuIndex;
+        internal bool IsChoosingMode { get; private set; }
+        internal Stage Mode => session.Mode;
         private int selectedTail;
         internal bool IsSelectingTail => selectedTail > 0;
         public bool IsConfirmingRestart { get; private set; }
@@ -40,6 +49,9 @@ namespace Renga.Presentation
             if (font)
                 screen.style.unityFontDefinition = FontDefinition.FromSDFFont(font);
 
+            var menu = screen.Q("modes");
+            for (int i = 0; i < Goals.Length; i++)
+                ((Label)menu[i]).text = i == 0 ? Goals[i] : $"{i:00}　{Goals[i]}";
             board = new BoardView(screen.Q("board"));
             session ??= new GameSession(new FoodRandom());
             Render();
@@ -49,7 +61,7 @@ namespace Renga.Presentation
 
         public void TryMove(Direction direction)
         {
-            if (IsSelectingTail || IsConfirmingRestart || Snapshot.Status != GameStatus.Playing)
+            if (IsChoosingMode || IsSelectingTail || IsConfirmingRestart || Snapshot.Status != GameStatus.Playing)
                 return;
 
             var result = session.Move(direction);
@@ -93,8 +105,15 @@ namespace Renga.Presentation
 
         public void TryDeposit()
         {
-            if (IsConfirmingRestart || Snapshot.Status != GameStatus.Playing)
+            if (IsChoosingMode || IsConfirmingRestart || Snapshot.Status != GameStatus.Playing)
                 return;
+
+            if (session.DepositLimitReached)
+            {
+                message = "固定は3回まで";
+                Render();
+                return;
+            }
 
             if (!IsSelectingTail && session.AvailableTail > 1)
             {
@@ -131,7 +150,7 @@ namespace Renga.Presentation
 
         public void OpenRestartConfirmation()
         {
-            if (IsSelectingTail)
+            if (IsSelectingTail || IsChoosingMode)
                 return;
             IsConfirmingRestart = true;
             RenderDialog();
@@ -146,37 +165,110 @@ namespace Renga.Presentation
         public void ConfirmRestart()
         {
             if (IsConfirmingRestart)
-                StartGame(new FoodRandom());
+                StartSession(new GameSession(Mode));
         }
 
-        internal void StartGame(IFoodRandom random)
+        internal void OpenModes()
         {
-            session = new GameSession(random);
+            if (IsSelectingTail || IsConfirmingRestart)
+                return;
+            menuIndex = (int)Mode;
+            IsChoosingMode = true;
+            RenderDialog();
+        }
+
+        internal void BrowseModes(int delta)
+        {
+            menuIndex = (menuIndex + delta + Goals.Length) % Goals.Length;
+            RenderDialog();
+        }
+
+        internal void CloseModes(bool start)
+        {
+            IsChoosingMode = false;
+            if (start)
+                StartSession(new GameSession((Stage)menuIndex));
+            else
+                RenderDialog();
+        }
+
+        internal void AdvanceStage()
+        {
+            if (Snapshot.Status != GameStatus.StageCleared)
+                return;
+            if (Mode == Stage.LastFood)
+                OpenModes();
+            else
+                StartSession(new GameSession(Mode + 1));
+        }
+
+        internal void StartGame(IFoodRandom random) => StartSession(new GameSession(random));
+
+        private void StartSession(GameSession game)
+        {
+            session = game;
             selectedTail = 0;
             IsConfirmingRestart = false;
             message = "入力待ち";
             Render();
         }
 
+        private string Progress() => Mode switch
+        {
+            Stage.Timed => $"{Snapshot.ClearedLineCount}/2 本　残り{20 - Snapshot.TurnCount}手",
+            Stage.BothAxes => $"縦 {session.ColumnsCleared}　横 {session.RowsCleared}",
+            Stage.LimitedDeposits => $"固定 {session.Deposits}/3　残り{Snapshot.Blocks.Count}個",
+            Stage.LastFood => $"残り{Snapshot.Blocks.Count}個",
+            _ => ""
+        };
+
         private void RenderDialog()
         {
-            bool ended = Snapshot.Status != GameStatus.Playing;
-            screen.Q("overlay").visible = IsConfirmingRestart || ended;
-            screen.Q<Label>("dialog-title").text = IsConfirmingRestart
-                ? "やり直しますか？"
-                : Snapshot.Status == GameStatus.BoardFull ? "盤面クリア！" : "ゲームオーバー";
-            screen.Q<Label>("dialog-detail").text = IsConfirmingRestart
-                ? "現在の得点と盤面がリセットされます。"
+            var status = Snapshot.Status;
+            screen.Q("overlay").visible = IsChoosingMode || IsConfirmingRestart || status != GameStatus.Playing;
+            screen.Q("dialog").EnableInClassList("choosing", IsChoosingMode);
+            var title = screen.Q<Label>("dialog-title");
+            var detail = screen.Q<Label>("dialog-detail");
+            var keys = screen.Q<Label>("dialog-keys");
+            if (IsChoosingMode)
+            {
+                title.text = "モード選択";
+                detail.text = "選んだモードを最初から始めます";
+                keys.text = "↑ ↓  選択　 Enter  開始　 Esc  戻る";
+                var menu = screen.Q("modes");
+                for (int i = 0; i < Goals.Length; i++)
+                    menu[i].EnableInClassList("chosen", i == menuIndex);
+                return;
+            }
+            if (IsConfirmingRestart)
+            {
+                title.text = "やり直しますか？";
+                detail.text = "現在の得点と盤面がリセットされます。";
+                keys.text = "Enter  でやり直す　　Esc  で戻る";
+                return;
+            }
+            bool clear = status == GameStatus.StageCleared;
+            title.text = status switch
+            {
+                GameStatus.StageCleared => Mode == Stage.LastFood ? "最終ステージクリア！" : "ステージクリア！",
+                GameStatus.StageFailed => "チャレンジ終了",
+                GameStatus.BoardFull => "盤面クリア！",
+                _ => "ゲームオーバー"
+            };
+            detail.text = clear ? $"{Snapshot.TurnCount}ターン　得点 {Snapshot.Score}点"
+                : status == GameStatus.StageFailed ? (Mode == Stage.Timed ? "20ターン経過しました" : "餌と尾を使い切りました")
                 : $"{message}　得点 {Snapshot.Score}点";
-            screen.Q<Label>("dialog-keys").text = IsConfirmingRestart
-                ? "Enter  でやり直す　　Esc  で戻る"
-                : "R  でやり直す";
+            keys.text = clear ? (Mode == Stage.LastFood ? "Enter  モード選択　 R  再挑戦" : "Enter  次の面　 R  再挑戦　 M  選択")
+                : "R  やり直す　 M  モード選択";
         }
 
         private void Render()
         {
             var state = Snapshot;
             board.Render(state, selectedTail);
+            screen.Q<Label>("goal").text = Mode == Stage.ScoreAttack
+                ? Goals[0] : $"{(int)Mode:00}　{Goals[(int)Mode]}";
+            screen.Q<Label>("progress").text = Progress();
             screen.EnableInClassList("selecting", IsSelectingTail);
             screen.Q<Label>("score").text = state.Score.ToString();
             bool active = state.ComboTurnsLeft > 0;
@@ -194,7 +286,7 @@ namespace Renga.Presentation
             RenderDialog();
         }
 
-        private void OnDestroy()
+        private void OnApplicationQuit()
         {
             if (font)
                 Destroy(font);

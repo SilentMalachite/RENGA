@@ -4,7 +4,7 @@ using System.Linq;
 namespace Renga.Core
 {
     public enum Direction { North, East, South, West }
-    public enum GameStatus { Playing, GameOver, BoardFull }
+    public enum GameStatus { Playing, GameOver, BoardFull, StageCleared, StageFailed }
     public enum CollisionReason { None, Boundary, Block, Body }
 
     public enum TurnOutcome { Moved, Grew, Deposited, Ignored, Collision, BoardFilled }
