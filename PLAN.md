@@ -398,6 +398,18 @@ Edit Mode 30/30、Play Mode 11/11成功。Web再ビルドは16,681,036バイト�
 
 ---
 
+## M12 デスクトップ版の再ビルド
+
+**実績** Web版と同じMainシーンから、macOS（Apple Silicon）版を `Builds/M12/macOS/RENGA.app`、Windows（x64）版を `Builds/M12/Windows/RENGA.exe` に出力。両方のBuildReportで警告・エラー0件。ステージ処理とフォントライセンスの同梱、既存Web版のビルドファイルが変更されていないことを確認。macOSは起動とMetalの1280×720描画開始まで確認。Macビルド時のEditorログにはGameAssembly.dSYMが見つからずUnity Cloud Diagnosticsへのシンボル送信に失敗した記録あり。Windows実機での起動、両版の手動プレイ、テストスイートの再実行は未実施。
+
+---
+
+## GitHub公開準備
+
+**実績** M12の動作確認後、[README](README.md)、[開発ガイド](CONTRIBUTING.md)、[変更履歴](CHANGELOG.md)、不具合報告・プルリクエスト用テンプレートを追加。独自部分に[Apache License 2.0](LICENSE)を採用し、同梱フォントとUnityテンプレートの出典・利用条件を[第三者ライセンス一覧](THIRD_PARTY_NOTICES.md)に記載。ゲーム本体の変更や外部公開は行っていない。
+
+---
+
 ## 初版後に検討する機能（現時点では実装対象外）
 
 - ターンのUndo。
@@ -427,4 +439,4 @@ CodexでUnityプロジェクトのルートを開き、次のように依頼す�
 | M9 餌2個 | 完了（078270a） |
 | M10 連続消去コンボ | 完了（2c300ff） |
 | M11 得点調整・餌の到達性 | 完了（6faa648） |
-| M12 ステージモード | 完了（ユーザー確認済み） |
+| M12 ステージモード | 完了（61c10ea） |
