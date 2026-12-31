@@ -209,10 +209,10 @@ namespace Renga.PlayMode.Tests
             Assert.That(root.Q<Label>("length").text, Is.EqualTo("3"));
             Assert.That(board.Q(className: "candidate"), Is.Null);
             Assert.That(board.Q(className: "block"), Is.Null);
-            Assert.That(root.Q<Label>("score").text, Is.EqualTo("110"));
+            Assert.That(root.Q<Label>("score").text, Is.EqualTo("140"));
             Assert.That(root.Q<Label>("lines").text, Is.EqualTo("1"));
             Assert.That(root.Q<Label>("status").text, Does.Contain("1ライン消去"));
-            Assert.That(root.Q<Label>("status").text, Does.Contain("50点"));
+            Assert.That(root.Q<Label>("status").text, Does.Contain("80点"));
             Assert.That(root.Q<Label>("combo").text, Is.EqualTo("1コンボ　×1"));
             Assert.That(root.Q<Label>("combo-time").text, Is.EqualTo("残り 5 ターン"));
             controller.OpenRestartConfirmation();

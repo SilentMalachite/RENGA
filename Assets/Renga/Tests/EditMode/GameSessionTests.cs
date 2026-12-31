@@ -56,6 +56,44 @@ namespace Renga.Core.Tests
         }
 
         [Test]
+        public void Food_ExcludesSealedCornerAndKeepsReachableFood()
+        {
+            var blocks = new[] { new Cell(1, 0), new Cell(0, 1) };
+            var game = new GameSession(new FixedRandom(0), InitialSnake, Direction.East, new Cell(6, 2), blocks);
+            Assert.That(game.Snapshot.Foods, Is.EqualTo(new[] { new Cell(6, 2), new Cell(2, 0) }));
+            game.Move(Direction.East);
+            Assert.That(game.Snapshot.Foods, Is.EqualTo(new[] { new Cell(2, 0), new Cell(3, 0) }));
+        }
+
+        [Test]
+        public void Food_DepositClosesTailRouteAndRelocatesOnlyIsolatedFood()
+        {
+            var snake = new[] { new Cell(1, 1), new Cell(2, 1), new Cell(2, 0), new Cell(1, 0) };
+            var blocks = new[] { new Cell(0, 1) };
+            var game = new GameSession(new FixedRandom(0), snake, Direction.West, new Cell(0, 0), blocks);
+            var before = game.Snapshot;
+            Assert.That(before.Foods, Is.EqualTo(new[] { new Cell(0, 0), new Cell(3, 0) }));
+            game.Deposit();
+            Assert.That(game.Snapshot.Foods, Is.EqualTo(new[] { new Cell(3, 0), new Cell(4, 0) }));
+            Assert.That(game.Snapshot.Score, Is.Zero);
+            Assert.That(game.Snapshot.TurnCount, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void Food_OnlyReachableCellThenDeadEndDoesNotAwardBoardFull()
+        {
+            var snake = new[] { new Cell(1, 0), new Cell(2, 0), new Cell(3, 0) };
+            var blocks = new[] { new Cell(0, 1), new Cell(1, 1) };
+            var game = new GameSession(new FixedRandom(0), snake, Direction.West, new Cell(0, 0), blocks);
+            Assert.That(game.Snapshot.Foods, Is.EqualTo(new[] { new Cell(0, 0) }));
+            var result = game.Move(Direction.West);
+            Assert.That(result.Outcome, Is.EqualTo(TurnOutcome.Grew));
+            Assert.That(game.Snapshot.Foods, Is.Empty);
+            Assert.That(game.Snapshot.Status, Is.EqualTo(GameStatus.Playing));
+            AssertCollision(game, Direction.North, CollisionReason.Block);
+        }
+
+        [Test]
         public void Snapshot_CannotMutateSession()
         {
             var session = new GameSession(new FixedRandom(0));
@@ -268,7 +306,7 @@ namespace Renga.Core.Tests
             var result = game.Move(Direction.East);
 
             Assert.That(result.ClearedLines, Is.EqualTo(1));
-            Assert.That(result.ScoreDelta, Is.EqualTo(50));
+            Assert.That(result.ScoreDelta, Is.EqualTo(80));
             Assert.That(game.Snapshot.Snake, Is.EqualTo(InitialSnake));
             Assert.That(game.Snapshot.Blocks, Is.EquivalentTo(new[] { new Cell(1, 2), new Cell(1, 1) }));
             Assert.That(game.Snapshot.Foods, Is.EqualTo(before.Foods));
@@ -288,8 +326,8 @@ namespace Renga.Core.Tests
 
             Assert.That(result.Outcome, Is.EqualTo(TurnOutcome.Grew));
             Assert.That(result.ClearedLines, Is.EqualTo(1));
-            Assert.That(result.ScoreDelta, Is.EqualTo(110));
-            Assert.That(game.Snapshot.Score, Is.EqualTo(110));
+            Assert.That(result.ScoreDelta, Is.EqualTo(170));
+            Assert.That(game.Snapshot.Score, Is.EqualTo(170));
             Assert.That(game.Snapshot.Snake.Count, Is.EqualTo(3));
             Assert.That(game.Snapshot.Foods, Is.EqualTo(new[] { new Cell(1, 1), new Cell(0, 0) }));
             Assert.That(game.Snapshot.Blocks, Is.Empty);
@@ -404,8 +442,8 @@ namespace Renga.Core.Tests
         private sealed class ComboFood : IFoodRandom
         {
             private int next;
-            // Keep one food at the far corner. Each clear frees another cell to the left.
-            public int NextIndex(int count) => next++ == 0 ? count - 1 : next;
+            // Keep one food at the far corner. The first reachable cell is straight ahead.
+            public int NextIndex(int count) => next++ == 0 ? count - 1 : 0;
         }
 
         private static GameSession ComboGame(IFoodRandom random, params int[] columns)
@@ -422,7 +460,7 @@ namespace Renga.Core.Tests
         public void Combo_MultipliesLinesOnlyAndCapsAtFiveTimes()
         {
             var game = ComboGame(new ComboFood(), 1, 2, 3, 4, 5, 6);
-            int[] expected = { 60, 85, 110, 160, 260, 260 };
+            int[] expected = { 90, 130, 170, 250, 410, 410 };
             int total = 0;
             for (int i = 0; i < expected.Length; i++)
             {
@@ -435,12 +473,12 @@ namespace Renga.Core.Tests
             }
         }
 
-        [TestCase(5, 2, 85)]
-        [TestCase(6, 1, 60)]
+        [TestCase(5, 2, 130)]
+        [TestCase(6, 1, 90)]
         public void Combo_ExpiresAfterFiveMisses(int gap, int expectedCombo, int points)
         {
             // The next food is at (4 + gap, 0), three cells ahead of the next column.
-            var game = ComboGame(new FixedRandom(gap), 1, 1 + gap);
+            var game = ComboGame(new FixedRandom(gap - 1), 1, 1 + gap);
             game.Move(Direction.East);
             AssertIgnored(game, Direction.West);
             AssertDepositIgnored(game);
@@ -457,7 +495,7 @@ namespace Renga.Core.Tests
         [Test]
         public void Combo_DepositCostsOneTurnAndCollisionCostsNone()
         {
-            var game = ComboGame(new FixedRandom(1), 1);
+            var game = ComboGame(new FixedRandom(0), 1);
             game.Move(Direction.East);
             game.Move(Direction.East);
             Assert.That(game.Deposit().Outcome, Is.EqualTo(TurnOutcome.Deposited));
@@ -473,9 +511,9 @@ namespace Renga.Core.Tests
             var game = RowGame(1);
             var result = game.Deposit();
             Assert.That(result.ClearedLines, Is.EqualTo(1));
-            Assert.That(result.ScoreDelta, Is.EqualTo(100));
+            Assert.That(result.ScoreDelta, Is.EqualTo(160));
             Assert.That(game.Snapshot.Blocks, Is.Empty);
-            Assert.That(game.Snapshot.Score, Is.EqualTo(100));
+            Assert.That(game.Snapshot.Score, Is.EqualTo(160));
             Assert.That(game.Snapshot.ClearedLineCount, Is.EqualTo(1));
             Assert.That(game.Snapshot.Heading, Is.EqualTo(Direction.North));
             Assert.That(game.Move(Direction.North).Outcome, Is.EqualTo(TurnOutcome.Moved));
@@ -490,16 +528,16 @@ namespace Renga.Core.Tests
             var result = game.Deposit();
             Assert.That(result.Outcome, Is.EqualTo(TurnOutcome.Deposited));
             Assert.That(result.ClearedLines, Is.EqualTo(2));
-            Assert.That(result.ScoreDelta, Is.EqualTo(400));
+            Assert.That(result.ScoreDelta, Is.EqualTo(640));
             Assert.That(game.Snapshot.ClearedLineCount, Is.EqualTo(2));
-            Assert.That(game.Snapshot.Score, Is.EqualTo(400));
+            Assert.That(game.Snapshot.Score, Is.EqualTo(640));
             Assert.That(game.Snapshot.TurnCount, Is.EqualTo(1));
             Assert.That(game.Snapshot.Blocks, Is.Empty);
             Assert.That(game.Snapshot.Snake, Is.EqualTo(new[] { new Cell(11, 4), new Cell(11, 3), new Cell(11, 2) }));
         }
 
-        [TestCase(1, 50)]
-        [TestCase(2, 200)]
+        [TestCase(1, 80)]
+        [TestCase(2, 320)]
         public void Clear_FullColumns(int columns, int points)
         {
             var blocks = new List<Cell>();
@@ -534,10 +572,10 @@ namespace Renga.Core.Tests
             var game = new GameSession(new FixedRandom(0), snake, Direction.East, new Cell(11, 5), blocks);
             var result = game.Deposit();
 
-            Assert.That(result.ScoreDelta, Is.EqualTo(300));
+            Assert.That(result.ScoreDelta, Is.EqualTo(480));
             Assert.That(game.Snapshot.ComboCount, Is.EqualTo(1));
             Assert.That(result.ClearedLines, Is.EqualTo(2));
-            Assert.That(game.Snapshot.Score, Is.EqualTo(300));
+            Assert.That(game.Snapshot.Score, Is.EqualTo(480));
             Assert.That(game.Snapshot.ClearedLineCount, Is.EqualTo(2));
             Assert.That(game.Snapshot.TurnCount, Is.EqualTo(1));
             Assert.That(game.Snapshot.Blocks, Is.EquivalentTo(new[] { survivor }));

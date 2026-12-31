@@ -13,7 +13,7 @@
 ## 全体制約
 
 - 12×6、初期蛇長3、餌2、四方向移動、ターン制（入力ごとに1操作）。末尾から固定する数を選び、頭から最低3マスを残す。
-- 移動・固定直後に頭から4マス目以降の尾と固定ブロックで横12マス・縦6マスのラインを同時消去。重力なし。餌10点、横h行・縦v列で(100×h＋50×v)×(h＋v)点にコンボ倍率を掛ける。
+- 移動・固定直後に頭から4マス目以降の尾と固定ブロックで横12マス・縦6マスのラインを同時消去。重力なし。餌10点、横h行・縦v列で(160×h＋80×v)×(h＋v)点にコンボ倍率を掛ける。
 - 初版はスコアアタック。macOS先行、Windowsを意識。クラウド、広告、課金、ランキング、セーブ、時間制、音必須の演出を追加しない。
 - CoreはUnityEngine非依存。データと描画を分離。外部依存を増やさない。
 - 既存ゲームの固有素材・レベル等は持ち込まず、原創の幾何学的UIを実装する。
@@ -150,7 +150,7 @@ unity command test status --detail failures --caller plugin --skill unity-pipeli
 ```text
 for y = 0..5:
   for x = 0..11:
-    if (x,y) is not in Snake, Blocks or Foods:
+    if (x,y) is reachable from head and not in Snake, Blocks or Foods:
       add to freeCells
 while Foods.Count < 2 and freeCells.Count > 0:
   index = random.NextIndex(freeCells.Count)
@@ -225,11 +225,11 @@ return outcome with delta
 |---|---|---|
 | Deposit_KeepsFirstThree | 長7、Space相当 | 先頭3・向き保持、尾側4セル固定、1ターン、得点不変 |
 | Deposit_MinLengthIgnored | 長3、Deposit | Ignored、ターン・盤面不変 |
-| Deposit_FoodUnchanged | 長4以上、餌は別セル | 餌位置不変 |
-| Clear_OneFullRow | 固定済み(0..10,0)、蛇[(11,3),(11,2),(11,1),(11,0)] | Depositで行0が空に、+100、ライン数+1 |
-| Clear_TwoRowsTogether | 固定済みx=0..10のy=0,1、蛇[(11,4),(11,3),(11,2),(11,1),(11,0)] | 2行同時に消去、+400、ライン数+2、1ターン |
-| Clear_FullColumns | 固定で縦1列または2列を完成 | 50点または200点、1ターン |
-| Clear_CrossingLinesTogether | 固定で縦横各1本を完成 | 交差を含む17マスを消去、300点、2ライン |
+| Deposit_FoodUnchanged | 長4以上、固定後も餌に到達可能 | 餌位置不変 |
+| Clear_OneFullRow | 固定済み(0..10,0)、蛇[(11,3),(11,2),(11,1),(11,0)] | Depositで行0が空に、+160、ライン数+1 |
+| Clear_TwoRowsTogether | 固定済みx=0..10のy=0,1、蛇[(11,4),(11,3),(11,2),(11,1),(11,0)] | 2行同時に消去、+640、ライン数+2、1ターン |
+| Clear_FullColumns | 固定で縦1列または2列を完成 | 80点または320点、1ターン |
+| Clear_CrossingLinesTogether | 固定で縦横各1本を完成 | 交差を含む17マスを消去、480点、2ライン |
 | Clear_NoGravity | 上記1行テストに固定セル(0,2)追加 | (0,2)はその場、(0,1)へ移動しない |
 | Clear_SnakeAndFoodAreNotBlocks | 行が先頭3マスの一部・餌を含めて埋まる | 消去なし |
 | Clear_IncompleteRowStays | 1セル以上空きが残る行 | 固定ブロックを保持 |
@@ -249,7 +249,7 @@ if any tail cell is on a completed line:
     convert the tail from the first such cell onward to blocks
 remove each block where its y is in rows or its x is in columns
 lines = rows.Count + columns.Count
-scoreDelta = (100 * rows.Count + 50 * columns.Count) * lines
+linePoints = (160 * rows.Count + 80 * columns.Count) * lines * comboMultiplier
 score += scoreDelta
 clearedLineCount += lines
 turnCount++
@@ -378,6 +378,16 @@ Edit Mode 30/30、Play Mode 11/11成功。Web再ビルドは16,681,036バイト�
 
 ---
 
+## M11 — 得点バランスと餌の到達性
+
+- [x] 横160点、縦80点に変更。餌10点、同時消去とコンボの倍率は維持。遊び方と得点テストを更新。
+- [x] 頭から幅優先探索して餌の候補を絞る。移動・固定後も経路を再確認し、到達できる餌は保持。補充できなくても満杯と混同しない。
+- [x] 閉鎖区画、固定による通路の遮断、置き場所不足、得点と既存ルールのテスト、Webビルド、Chromeでの動作と差分を確認。
+
+**実績** 2026-12-31、Edit Mode 39/39、Play Mode 12/12成功。Webビルド16,686,865バイト。Unity、ビルド、Chrome 159で警告・エラー0件。Play Modeで餌6個と縦1列の140点を確認。Chromeで6回の取得後に経路と餌の保持を確認し、さらに餌と縦1列を同時に消して合計150点、コンボ表示と再開を確認。固定による孤立はCoreで検証。デスクトップ版は未ビルド。
+
+---
+
 ## 初版後に検討する機能（現時点では実装対象外）
 
 - ターンのUndo。
@@ -405,4 +415,5 @@ CodexでUnityプロジェクトのルートを開き、次のように依頼す�
 | M7 Web版 | 完了（02ed4e5、警告修正 bf09298） |
 | M8 部分固定・プレビュー | 完了（0d837a1） |
 | M9 餌2個 | 完了（078270a） |
-| M10 連続消去コンボ | 完了（ユーザー確認済み） |
+| M10 連続消去コンボ | 完了（2c300ff） |
+| M11 得点調整・餌の到達性 | 完了（ユーザー確認済み） |

@@ -25,7 +25,7 @@ namespace Renga.Core
             this.random = random ?? throw new ArgumentNullException(nameof(random));
             snake = new List<Cell> { new Cell(5, 2), new Cell(4, 2), new Cell(3, 2) };
             blocks = new HashSet<Cell>();
-            RefillFood();
+            RefreshFood();
             Snapshot = new GameSnapshot(snake, blocks, foods, Direction.East);
         }
 
@@ -61,7 +61,7 @@ namespace Renga.Core
             if (!InBounds(food) || occupied.Contains(food))
                 throw new ArgumentException("Invalid food.", nameof(food));
             foods.Add(food);
-            RefillFood();
+            RefreshFood();
             Snapshot = new GameSnapshot(this.snake, this.blocks, foods, heading);
         }
 
@@ -119,7 +119,7 @@ namespace Renga.Core
             if (cut >= 0)
                 FixTailFrom(cut);
             blocks.RemoveWhere(OnLine);
-            return (cleared, (100 * rows + 50 * columns) * cleared);
+            return (cleared, (160 * rows + 80 * columns) * cleared);
         }
 
         public TurnResult Move(Direction direction)
@@ -154,7 +154,7 @@ namespace Renga.Core
             bool filled = outcome == TurnOutcome.Grew && snake.Count + blocks.Count == BoardWidth * BoardHeight;
             var (cleared, linePoints) = filled ? (0, 0) : ClearLines();
             if (!filled)
-                RefillFood();
+                RefreshFood();
 
             // A clear on the last available turn still extends the combo.
             int turnsLeft = cleared > 0 ? ComboWindow : Math.Max(0, before.ComboTurnsLeft - 1);
@@ -189,8 +189,40 @@ namespace Renga.Core
         private static bool InBounds(Cell cell) =>
             cell.X >= 0 && cell.X < BoardWidth && cell.Y >= 0 && cell.Y < BoardHeight;
 
-        private void RefillFood()
+        private HashSet<Cell> ReachableCells()
         {
+            var head = snake[0];
+            var tail = snake[snake.Count - 1];
+            var reached = new HashSet<Cell> { head };
+            var queue = new Queue<Cell>();
+            queue.Enqueue(head);
+            while (queue.Count > 0)
+            {
+                var cell = queue.Dequeue();
+                Visit(Direction.North);
+                Visit(Direction.East);
+                Visit(Direction.South);
+                Visit(Direction.West);
+
+                void Visit(Direction direction)
+                {
+                    var next = Step(cell, direction);
+                    if (!InBounds(next) || reached.Contains(next) || blocks.Contains(next))
+                        return;
+                    // The tail is guaranteed to vacate if entered on the very first step.
+                    if (snake.Contains(next) && !(cell.Equals(head) && next.Equals(tail)))
+                        return;
+                    reached.Add(next);
+                    queue.Enqueue(next);
+                }
+            }
+            return reached;
+        }
+
+        private void RefreshFood()
+        {
+            var reached = ReachableCells();
+            foods.RemoveAll(cell => !reached.Contains(cell));
             if (foods.Count == FoodCount)
                 return;
 
@@ -200,7 +232,7 @@ namespace Renga.Core
                 for (int x = 0; x < BoardWidth; x++)
                 {
                     var cell = new Cell(x, y);
-                    if (!snake.Contains(cell) && !blocks.Contains(cell) && !foods.Contains(cell))
+                    if (reached.Contains(cell) && !snake.Contains(cell) && !foods.Contains(cell))
                         freeCells.Add(cell);
                 }
             }
