@@ -7,6 +7,23 @@ namespace Renga.Core
     public enum GameStatus { Playing, GameOver, BoardFull }
     public enum CollisionReason { None, Boundary, Block, Body }
 
+    public enum TurnOutcome { Moved, Grew, Deposited, Ignored, Collision, BoardFilled }
+
+    public readonly struct TurnResult
+    {
+        public TurnOutcome Outcome { get; }
+        public CollisionReason Collision { get; }
+        public int ClearedRows => 0;
+        public int ScoreDelta { get; }
+
+        internal TurnResult(TurnOutcome outcome, CollisionReason collision = CollisionReason.None, int scoreDelta = 0)
+        {
+            Outcome = outcome;
+            Collision = collision;
+            ScoreDelta = scoreDelta;
+        }
+    }
+
     public sealed class GameSnapshot
     {
         public int Width => GameSession.BoardWidth;
@@ -14,18 +31,25 @@ namespace Renga.Core
         public IReadOnlyList<Cell> Snake { get; }
         public IReadOnlyCollection<Cell> Blocks { get; }
         public Cell? Food { get; }
-        public Direction Heading { get; } = Direction.East;
+        public Direction Heading { get; }
         public int Score { get; }
         public int ClearedRowCount { get; }
         public int TurnCount { get; }
-        public GameStatus Status { get; } = GameStatus.Playing;
-        public CollisionReason Collision { get; } = CollisionReason.None;
+        public GameStatus Status { get; }
+        public CollisionReason Collision { get; }
 
-        internal GameSnapshot(IEnumerable<Cell> snake, IEnumerable<Cell> blocks, Cell food)
+        internal GameSnapshot(IEnumerable<Cell> snake, IEnumerable<Cell> blocks, Cell? food,
+            Direction heading, int score = 0, int turnCount = 0, GameStatus status = GameStatus.Playing,
+            CollisionReason collision = CollisionReason.None)
         {
             Snake = snake.ToList().AsReadOnly();
             Blocks = blocks.ToList().AsReadOnly();
             Food = food;
+            Heading = heading;
+            Score = score;
+            TurnCount = turnCount;
+            Status = status;
+            Collision = collision;
         }
     }
 }

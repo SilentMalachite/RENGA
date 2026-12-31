@@ -73,5 +73,146 @@ namespace Renga.Core.Tests
             Assert.That(cells.Count, Is.EqualTo(3));
             Assert.That(cells.Contains(new Cell(2, 7)), Is.True);
         }
+
+        private static readonly Cell[] InitialSnake = { new Cell(5, 5), new Cell(4, 5), new Cell(3, 5) };
+
+        [Test]
+        public void Move_UpdatesSnakeAndTurn()
+        {
+            var game = new GameSession(new FixedRandom(0));
+            var before = game.Snapshot;
+            var result = game.Move(Direction.East);
+
+            Assert.That(result.Outcome, Is.EqualTo(TurnOutcome.Moved));
+            Assert.That(result.ScoreDelta, Is.Zero);
+            Assert.That(game.Snapshot.Snake, Is.EqualTo(new[] { new Cell(6, 5), new Cell(5, 5), new Cell(4, 5) }));
+            Assert.That(game.Snapshot.Food, Is.EqualTo(before.Food));
+            Assert.That(game.Snapshot.TurnCount, Is.EqualTo(1));
+            Assert.That(before.Snake, Is.EqualTo(InitialSnake));
+            Assert.That(game.Move(Direction.South).Outcome, Is.EqualTo(TurnOutcome.Moved));
+            Assert.That(game.Snapshot.Snake[0], Is.EqualTo(new Cell(6, 4)));
+            Assert.That(game.Snapshot.Heading, Is.EqualTo(Direction.South));
+            Assert.That(game.Snapshot.TurnCount, Is.EqualTo(2));
+        }
+
+        private static void AssertIgnored(GameSession game, Direction direction)
+        {
+            var before = game.Snapshot;
+            var result = game.Move(direction);
+            Assert.That(result.Outcome, Is.EqualTo(TurnOutcome.Ignored));
+            Assert.That(result.ScoreDelta, Is.Zero);
+            Assert.That(game.Snapshot, Is.SameAs(before));
+        }
+
+        [Test]
+        public void Move_RejectsReverse()
+        {
+            var game = new GameSession(new FixedRandom(0));
+            AssertIgnored(game, Direction.West);
+            game.Move(Direction.North);
+            AssertIgnored(game, Direction.South);
+        }
+
+        [Test]
+        public void Food_GrowsAndScores()
+        {
+            var game = new GameSession(new FoodRandom(42), InitialSnake, Direction.East, new Cell(6, 5));
+            var result = game.Move(Direction.East);
+            var state = game.Snapshot;
+            Assert.That(result.Outcome, Is.EqualTo(TurnOutcome.Grew));
+            Assert.That(result.ScoreDelta, Is.EqualTo(10));
+            Assert.That(state.Score, Is.EqualTo(10));
+            Assert.That(state.TurnCount, Is.EqualTo(1));
+            Assert.That(state.Snake, Is.EqualTo(new[] { new Cell(6, 5), new Cell(5, 5), new Cell(4, 5), new Cell(3, 5) }));
+            Assert.That(state.Food.HasValue, Is.True);
+            Assert.That(state.Snake, Has.No.Member(state.Food.Value));
+            Assert.That(state.Status, Is.EqualTo(GameStatus.Playing));
+        }
+
+        private static void AssertCollision(GameSession game, Direction direction, CollisionReason reason)
+        {
+            var before = game.Snapshot;
+            var result = game.Move(direction);
+            var after = game.Snapshot;
+            Assert.That(result.Outcome, Is.EqualTo(TurnOutcome.Collision));
+            Assert.That(result.Collision, Is.EqualTo(reason));
+            Assert.That(result.ScoreDelta, Is.Zero);
+            Assert.That(after.Status, Is.EqualTo(GameStatus.GameOver));
+            Assert.That(after.Collision, Is.EqualTo(reason));
+            Assert.That(after.Snake, Is.EqualTo(before.Snake));
+            Assert.That(after.Blocks, Is.EquivalentTo(before.Blocks));
+            Assert.That(after.Heading, Is.EqualTo(before.Heading));
+            Assert.That(after.Food, Is.EqualTo(before.Food));
+            Assert.That(after.Score, Is.EqualTo(before.Score));
+            Assert.That(after.TurnCount, Is.EqualTo(before.TurnCount));
+            Assert.That(before.Status, Is.EqualTo(GameStatus.Playing));
+        }
+
+        [Test]
+        public void Collision_Boundary()
+        {
+            var game = new GameSession(new FoodRandom(42), InitialSnake, Direction.East, new Cell(6, 5));
+            for (int i = 0; i < 6; i++)
+                game.Move(Direction.East);
+            Assert.That(game.Snapshot.Snake[0], Is.EqualTo(new Cell(11, 5)));
+            AssertCollision(game, Direction.East, CollisionReason.Boundary);
+        }
+
+        [Test]
+        public void Collision_Block()
+        {
+            var game = new GameSession(new FixedRandom(0), InitialSnake, Direction.East, new Cell(0, 0),
+                new[] { new Cell(5, 6) });
+            AssertCollision(game, Direction.North, CollisionReason.Block);
+        }
+
+        [Test]
+        public void Collision_Body()
+        {
+            var snake = new[] { new Cell(5, 5), new Cell(5, 4), new Cell(4, 4), new Cell(4, 5), new Cell(4, 6) };
+            var game = new GameSession(new FixedRandom(0), snake, Direction.North, new Cell(0, 0));
+            AssertCollision(game, Direction.West, CollisionReason.Body);
+        }
+
+        [Test]
+        public void Move_AllowsVacatingTail()
+        {
+            var snake = new[] { new Cell(5, 5), new Cell(5, 4), new Cell(4, 4), new Cell(4, 5) };
+            var game = new GameSession(new FixedRandom(0), snake, Direction.North, new Cell(0, 0));
+            Assert.That(game.Move(Direction.West).Outcome, Is.EqualTo(TurnOutcome.Moved));
+            Assert.That(game.Snapshot.Snake, Is.EqualTo(new[] { snake[3], snake[0], snake[1], snake[2] }));
+        }
+
+        [Test]
+        public void BoardFull_EndsWhenNoFoodSpace()
+        {
+            var snake = new List<Cell>();
+            for (int y = 0; y < 12; y++)
+                for (int x = 0; x < 12; x++)
+                    snake.Add(new Cell(y % 2 == 0 ? x : 11 - x, y));
+
+            var food = snake[0];
+            snake.RemoveAt(0);
+            var game = new GameSession(new FixedRandom(0), snake, Direction.West, food);
+            var result = game.Move(Direction.West);
+            Assert.That(result.Outcome, Is.EqualTo(TurnOutcome.BoardFilled));
+            Assert.That(result.ScoreDelta, Is.EqualTo(10));
+            Assert.That(game.Snapshot.Status, Is.EqualTo(GameStatus.BoardFull));
+            Assert.That(game.Snapshot.Snake.Count, Is.EqualTo(144));
+            Assert.That(game.Snapshot.Food, Is.Null);
+            Assert.That(game.Snapshot.Score, Is.EqualTo(10));
+            Assert.That(game.Snapshot.TurnCount, Is.EqualTo(1));
+            AssertIgnored(game, Direction.North);
+        }
+
+        [Test]
+        public void Ended_IgnoresCommands()
+        {
+            var game = new GameSession(new FixedRandom(0));
+            for (int i = 0; i < 7; i++)
+                game.Move(Direction.East);
+            Assert.That(game.Snapshot.Status, Is.EqualTo(GameStatus.GameOver));
+            AssertIgnored(game, Direction.North);
+        }
     }
 }
