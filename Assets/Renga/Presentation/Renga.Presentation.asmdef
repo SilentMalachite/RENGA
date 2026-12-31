@@ -1,0 +1,7 @@
+{
+    "name": "Renga.Presentation",
+    "references": [
+        "Renga.Core",
+        "Unity.InputSystem"
+    ]
+}

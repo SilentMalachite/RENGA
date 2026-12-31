@@ -124,13 +124,15 @@ unity command test status --detail failures --caller plugin --skill unity-pipeli
 - [x] 既存プロジェクトの有無、Unity Editor版、作業対象ルート、Gitの状態を確認する。新規ならUnity HubでRENGAの2D URPプロジェクトを作成する案を提示し、許可後に作成する。既存ならその版・設定を尊重する。
 - [x] 公式Input SystemとTest Frameworkの有無・対応バージョンを確認し、必要なものを許可後にPackage Managerまたは公式CLIで追加する。
 - [x] 直接操作が必要なら、公式Unity Pipelineの導入許可を得てインストールし、対象Editorがreadyになることを確認する。
-- [ ] Assets/Renga以下のディレクトリとasmdefを作成する。CoreはNo Engine Referencesを有効化し、テストassemblyを正しく分類する。
-- [ ] 健全性テストとしてEdit Modeで単純なNUnit Assertが実行できることを確認する。不要になった仮テストは次のタスクでルールテストに置き換える。
-- [ ] Unity生成物がGit対象外、Assetsと.metaが対象内であることを確認。復元点を確保し、許可があればコミットする。
+- [x] Assets/Renga以下のディレクトリとasmdefを作成する。CoreはNo Engine Referencesを有効化し、テストassemblyを正しく分類する。
+- [x] 健全性テストとしてEdit Modeで単純なNUnit Assertが実行できることを確認する。不要になった仮テストは次のタスクでルールテストに置き換える。
+- [x] Unity生成物がGit対象外、Assetsと.metaが対象内であることを確認。復元点を確保し、許可があればコミットする。
 
 **受入条件:** コンパイルエラー0、Edit Modeテスト実行可能、利用Unity版が記録済み。
 
-**実績:** 2026-12-31 環境確認済み。既存のRENGAルートでUnity 6000.7.0f1（URP 2D 17.7.0）、Input System 6.7.0、Test Framework 1.9.0、Pipeline 1.2.0を確認。Unity CLI 1.4.0で対象Editorはready。コンパイル失敗なし、エラー0件、既存のMetalシェーダー警告1件（PathTracing.hlsl:244）。Git未初期化。基盤作成、再コンパイル、Edit Modeの健全性テスト、復元点の確保は未実施。
+**実績:** 2026-12-31 環境確認済み。既存のRENGAルートでUnity 6000.7.0f1（URP 2D 17.7.0）、Input System 6.7.0、Test Framework 1.9.0、Pipeline 1.2.0を確認。Unity CLI 1.4.0で対象Editorはready。コンパイル失敗なし、エラー0件、既存のMetalシェーダー警告1件（PathTracing.hlsl:244）。
+
+同日、Gitを初期化し、既存プロジェクトをローカルに保存（387aaf1）。4つのasmdefを作成し、一時コードで全4 DLLの生成とPlay Modeの参照確認（1/1成功）を検証。一時コード削除後の再コンパイル成功、Edit ModeのAssemblySmokeTestsは1/1成功、コンソールエラー0件。空のCore・Presentation・Play Modeは実装までUnityがコンパイルを省略するため、削除直後に警告3件。生成物の除外、.metaの対応、参照方向を確認。M1で健全性テストをルールテストに置き換える。
 
 ## M1 — 盤面と新規ゲーム
 
@@ -318,7 +320,7 @@ CodexでUnityプロジェクトのルートを開き、次のように依頼す�
 
 | マイルストーン | 状態 |
 |---|---|
-| M0 基盤 | 環境確認済み・基盤作成待ち |
+| M0 基盤 | 完了（確認待ち） |
 | M1 盤面・初期化 | 未着手 |
 | M2 移動・成長・衝突 | 未着手 |
 | M3 固定・列消去 | 未着手 |
