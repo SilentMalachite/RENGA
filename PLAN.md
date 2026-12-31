@@ -335,6 +335,10 @@ return Deposited with cleared lines and score delta
 
 macOSのChrome 159（ヘッドレス）で1280×720と800×500を確認。日本語・蛇・餌・12×6盤面を表示し、待機中の静止、矢印とWASD系の移動、長押しで1ターン、餌で10点、Spaceで尾1マスを固定、RとEscで復帰、Enterで初期化、壁衝突後の再開を検証。ブラウザエラーなし。App UIの既定設定を自動生成する警告あり。ライン消去はUnityテストで検証。別ブラウザ、モバイル、外部配信は未検証。
 
+**M7 警告修正（2026-12-31）** ゲームで使っていない `com.unity.ai.inference` 2.6.1をUnity Package Managerで削除。依存先の `com.unity.dt.app-ui` 2.3.3も外れた。AI Assistant本体は維持。オプションのAsset Knowledgeを有効にすると推論パッケージが再度必要になる。
+
+Edit Mode 30/30、Play Mode 11/11成功。Web再ビルドは16,681,036バイト、警告・エラーともに0件。Unity EditorとmacOSのChrome 159（ヘッドレス）でも警告・エラー0件。日本語表示、リサイズ、待機、長押し、餌取得、尾の固定、再開確認とキャンセル、壁衝突後の再開を確認。差分レビュー済み。デスクトップ版は今回再ビルドしていない。
+
 **再現手順** Unity 6000.7.0f1のWebでMainを選び、テンプレートRENGA、Gzip、Decompression Fallback有効で `Builds/Web` に出力する。ルートから `python3 -m http.server 55553 --bind 127.0.0.1 --directory Builds/Web` を実行し、http://127.0.0.1:55553/ を開く。
 
 **フォント** [Zen Maru Gothic Medium](https://github.com/google/fonts/tree/main/ofl/zenmarugothic)（Copyright 2021 The Zen Maru Gothic Project Authors、SIL OFL 1.1）を無改変で使用。Resourcesに配置するため、デスクトップ版を再ビルドする際にも含まれる。利用条件は `Assets/StreamingAssets/ZenMaruGothic-OFL.txt` に同梱。
