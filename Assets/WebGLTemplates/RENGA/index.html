@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RENGA</title>
+  <link rel="icon" href="data:,">
+  <link rel="license" href="StreamingAssets/ZenMaruGothic-OFL.txt">
+  <style>
+    body { margin: 0; background: #f8f5e9; color: #163e37; font-family: sans-serif; }
+    canvas { display: block; width: 100vw; height: 100vh; outline: none; }
+    #loading { position: fixed; inset: 0; background: #f8f5e9; text-align: center; align-content: center; }
+    strong { display: block; font-size: 36px; letter-spacing: .14em; margin: 16px; }
+    progress { accent-color: #228166; width: 180px; }
+  </style>
+</head>
+<body>
+  <canvas id="game" tabindex="0" aria-label="RENGA 矢印キーまたはWASDで移動、スペースで固定、Rで再開確認"></canvas>
+  <div id="loading" role="status">
+    <strong>RENGA</strong>
+    <progress max="1" value="0" aria-label="読み込み中"></progress>
+  </div>
+  <script src="Build/{{{ LOADER_FILENAME }}}"></script>
+  <script>
+    const canvas = document.getElementById("game");
+    const loading = document.getElementById("loading");
+    const progress = loading.querySelector("progress");
+    async function start() {
+      try {
+        await createUnityInstance(canvas, {
+          dataUrl: "Build/{{{ DATA_FILENAME }}}",
+          frameworkUrl: "Build/{{{ FRAMEWORK_FILENAME }}}",
+          codeUrl: "Build/{{{ CODE_FILENAME }}}",
+          streamingAssetsUrl: "StreamingAssets",
+          companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
+          productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
+          productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}}
+        }, value => progress.value = value);
+        loading.remove();
+        canvas.focus();
+      } catch (error) {
+        loading.textContent = "読み込みに失敗しました。接続を確認してページを再読み込みしてください。";
+        console.error(error);
+      }
+    }
+    start();
+  </script>
+</body>
+</html>

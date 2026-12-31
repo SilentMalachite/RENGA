@@ -320,7 +320,24 @@ return Deposited with cleared lines and score delta
 
 - macOSのUnity Editorで3回、コントローラーを通して移動、餌取得、成長、固定を実行。餌(3,1)、(8,0)、(5,5)でそれぞれ4、6、4ターン、10点、長さ3、固定1を確認。縦横と自動消去はテストで確認。日本語、頭の向き、尾の斜線、固定の形状を音なしで確認。フォーカスを外して戻すまで0ターンを保持し、右入力で1ターンに進んだ。
 - Builds/macOS/RENGA.app（Apple Silicon）とBuilds/Windows/RENGA.exe（x64）をローカルビルド。エラーは両方0。既存のcom.unity.ai.inferenceのシェーダー警告はmacOS 145件、Windows 258件。macOSで起動し、Player.logでMetalの1280×720描画開始を確認。画面操作ツールが変更前の識別子を参照したため、単体アプリの表示とキー操作は未確認。Windows実機は未検証。
-- Git差分、Assetsと.meta、生成物の除外、テスト用コードの分離を確認。追加パッケージなし。図形は自作、UIはUnity標準テーマ、文字はOSのヒラギノまたは游ゴシックを参照。外部フォントファイル・画像・音源の同梱なし。配布用署名・公開なし。M6のコミットは未実施。
+- Git差分、Assetsと.meta、生成物の除外、テスト用コードの分離を確認。追加パッケージなし。図形は自作、UIはUnity標準テーマ、文字はOSのヒラギノまたは游ゴシックを参照。外部フォントファイル・画像・音源の同梱なし。配布用署名・公開なし。M6のローカルコミットは1542e7c。
+
+---
+
+## M7 — Web版の実装・ビルド・ローカル検証
+
+- [x] 12×6のルールとキー操作を維持し、PCブラウザで画面に合わせて表示する。Web用テンプレートと日本語フォントを追加。
+- [x] WebGLを選択したEditorでEdit Mode・Play Modeを実行。
+- [x] MainからWeb版をビルドし、ローカルHTTPで日本語HUD、盤面、リサイズ、操作、再開を確認。
+- [x] 差分、生成物、ライセンスとエラーを確認。外部公開なし。
+
+**実績** 2026-12-31、Edit Mode 30/30、Play Mode 11/11成功。Webビルド成功（18,760,452バイト、エラー0件、既存のcom.unity.ai.inferenceのシェーダー警告153件）。Unityコンソールの現在のエラーは0件。
+
+macOSのChrome 159（ヘッドレス）で1280×720と800×500を確認。日本語・蛇・餌・12×6盤面を表示し、待機中の静止、矢印とWASD系の移動、長押しで1ターン、餌で10点、Spaceで尾1マスを固定、RとEscで復帰、Enterで初期化、壁衝突後の再開を検証。ブラウザエラーなし。App UIの既定設定を自動生成する警告あり。ライン消去はUnityテストで検証。別ブラウザ、モバイル、外部配信は未検証。
+
+**再現手順** Unity 6000.7.0f1のWebでMainを選び、テンプレートRENGA、Gzip、Decompression Fallback有効で `Builds/Web` に出力する。ルートから `python3 -m http.server 55553 --bind 127.0.0.1 --directory Builds/Web` を実行し、http://127.0.0.1:55553/ を開く。
+
+**フォント** [Zen Maru Gothic Medium](https://github.com/google/fonts/tree/main/ofl/zenmarugothic)（Copyright 2021 The Zen Maru Gothic Project Authors、SIL OFL 1.1）を無改変で使用。Resourcesに配置するため、デスクトップ版を再ビルドする際にも含まれる。利用条件は `Assets/StreamingAssets/ZenMaruGothic-OFL.txt` に同梱。
 
 ---
 
@@ -347,4 +364,5 @@ CodexでUnityプロジェクトのルートを開き、次のように依頼す�
 | M3 固定・ライン消去 | 完了（fb6e0a7） |
 | M4 UI表示 | 完了（47c0902） |
 | M5 入力・終了・再開 | 完了（288752a） |
-| M6 ビルド・検証 | ビルド済み・単体操作未確認 |
+| M6 ビルド・検証 | ビルド済み・単体操作未確認（1542e7c） |
+| M7 Web版 | 完了（Chromeでローカル検証済み・ユーザー確認済み） |

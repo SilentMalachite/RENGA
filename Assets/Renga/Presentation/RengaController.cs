@@ -27,7 +27,9 @@ namespace Renga.Presentation
             screen.style.unityTextGenerator = TextGeneratorType.Standard;
             if (!font)
             {
-#if UNITY_EDITOR_WIN || UNITY_STANDALONE_WIN
+#if UNITY_WEBGL
+                font = FontAsset.CreateFontAsset(Resources.Load<Font>("ZenMaruGothic-Medium"));
+#elif UNITY_EDITOR_WIN || UNITY_STANDALONE_WIN
                 font = FontAsset.CreateFontAsset("Yu Gothic", "Medium", 64);
 #else
                 font = FontAsset.CreateFontAsset("Hiragino Sans", "W5", 64);
