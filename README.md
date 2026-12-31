@@ -2,6 +2,10 @@
 
 蛇の尾でラインを作る、Unity 6製のターン制パズルゲームです。餌を食べて伸びた尾をそのまま動かすか、一部をブロックに変えて次のラインの足場にするか。12列×6行の盤面で、次の一手をじっくり考えられます。
 
+**[ブラウザーで遊ぶ](https://silentmalachite.github.io/RENGA/)**　｜　[macOS・Windows版をダウンロード](https://github.com/SilentMalachite/RENGA/releases/latest)
+
+キーボードで操作します。Web版はゲーム画面をクリックし、矢印キーで移動、Mキーでステージを選択できます。
+
 ![RENGAの第3面。縦と横の両方でライン消去を狙う盤面と日本語の操作ガイド](docs/gameplay.png)
 
 ## Unityで遊ぶ
@@ -10,7 +14,7 @@
 2. Unity Hubで `Assets`、`Packages`、`ProjectSettings` があるフォルダーを追加し、[Unity 6000.7.0f1](ProjectSettings/ProjectVersion.txt) で開きます。
 3. [Main.unity](Assets/Renga/Scenes/Main.unity) を開き、再生ボタンを押してGameビューをクリックします。
 
-最初はスコアアタックです。まずは **M** で第1面を選び、縦6マスをそろえてみてください。ブラウザーで遊ぶ場合は[Web版のビルドと起動](CONTRIBUTING.md#web-build)を参照してください。
+最初はスコアアタックです。まずは **M** で第1面を選び、縦6マスをそろえてみてください。Web版を自分でビルドする場合は[Web版のビルドと起動](CONTRIBUTING.md#web-build)を参照してください。
 
 ## 遊び方
 

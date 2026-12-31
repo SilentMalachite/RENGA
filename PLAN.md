@@ -410,6 +410,12 @@ Edit Mode 30/30、Play Mode 11/11成功。Web再ビルドは16,681,036バイト�
 
 ---
 
+## v0.1 公開
+
+**実績** 2026-12-31、[GitHub Releases](https://github.com/SilentMalachite/RENGA/releases/tag/v0.1) にmacOS（Apple Silicon）版、Windows（x64）版とSHA256SUMS.txtを公開。3ファイルのSHA-256がGitHub側と一致。展開後のmacOS版のアドホック署名を確認。Developer ID署名・公証、Windows実機検証は未実施。[GitHub Pages](https://silentmalachite.github.io/RENGA/) は gh-pages ブランチから配信。Chrome 159で公開版の全5面を操作し、クリア画面はローカル版と一致。ブラウザーの警告・エラー0件。
+
+---
+
 ## 初版後に検討する機能（現時点では実装対象外）
 
 - ターンのUndo。

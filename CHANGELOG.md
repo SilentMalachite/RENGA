@@ -1,6 +1,6 @@
 # 変更履歴
 
-## 未リリース
+## [v0.1](https://github.com/SilentMalachite/RENGA/releases/tag/v0.1)（2026-12-31）
 
 ### ゲーム
 
