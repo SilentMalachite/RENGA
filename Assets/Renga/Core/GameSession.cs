@@ -58,6 +58,36 @@ namespace Renga.Core
             Snapshot = new GameSnapshot(this.snake, this.blocks, food, heading);
         }
 
+        public TurnResult Deposit()
+        {
+            const int retainedLength = 3;
+            var before = Snapshot;
+            if (before.Status != GameStatus.Playing || snake.Count <= retainedLength)
+                return new TurnResult(TurnOutcome.Ignored);
+
+            for (int i = retainedLength; i < snake.Count; i++)
+                blocks.Add(snake[i]);
+            snake.RemoveRange(retainedLength, snake.Count - retainedLength);
+
+            var rowCounts = new int[BoardHeight];
+            foreach (var block in blocks)
+                rowCounts[block.Y]++;
+
+            int cleared = 0;
+            for (int y = 0; y < BoardHeight; y++)
+            {
+                if (rowCounts[y] == BoardWidth)
+                    cleared++;
+            }
+            if (cleared > 0)
+                blocks.RemoveWhere(block => rowCounts[block.Y] == BoardWidth);
+
+            int points = 100 * cleared * cleared;
+            Snapshot = new GameSnapshot(snake, blocks, before.Food, before.Heading,
+                before.Score + points, before.TurnCount + 1, clearedRowCount: before.ClearedRowCount + cleared);
+            return new TurnResult(TurnOutcome.Deposited, scoreDelta: points, clearedRows: cleared);
+        }
+
         public TurnResult Move(Direction direction)
         {
             var before = Snapshot;
@@ -85,7 +115,7 @@ namespace Renga.Core
             int points = growing ? 10 : 0;
             var status = food.HasValue ? GameStatus.Playing : GameStatus.BoardFull;
             Snapshot = new GameSnapshot(snake, blocks, food, direction, before.Score + points,
-                before.TurnCount + 1, status);
+                before.TurnCount + 1, status, clearedRowCount: before.ClearedRowCount);
 
             var outcome = growing ? TurnOutcome.Grew : TurnOutcome.Moved;
             if (status == GameStatus.BoardFull)
@@ -96,7 +126,7 @@ namespace Renga.Core
         private TurnResult Collide(CollisionReason reason)
         {
             Snapshot = new GameSnapshot(snake, blocks, Snapshot.Food, Snapshot.Heading,
-                Snapshot.Score, Snapshot.TurnCount, GameStatus.GameOver, reason);
+                Snapshot.Score, Snapshot.TurnCount, GameStatus.GameOver, reason, Snapshot.ClearedRowCount);
             return new TurnResult(TurnOutcome.Collision, reason);
         }
 

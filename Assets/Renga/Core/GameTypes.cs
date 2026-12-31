@@ -13,14 +13,16 @@ namespace Renga.Core
     {
         public TurnOutcome Outcome { get; }
         public CollisionReason Collision { get; }
-        public int ClearedRows => 0;
+        public int ClearedRows { get; }
         public int ScoreDelta { get; }
 
-        internal TurnResult(TurnOutcome outcome, CollisionReason collision = CollisionReason.None, int scoreDelta = 0)
+        internal TurnResult(TurnOutcome outcome, CollisionReason collision = CollisionReason.None,
+            int scoreDelta = 0, int clearedRows = 0)
         {
             Outcome = outcome;
             Collision = collision;
             ScoreDelta = scoreDelta;
+            ClearedRows = clearedRows;
         }
     }
 
@@ -40,7 +42,7 @@ namespace Renga.Core
 
         internal GameSnapshot(IEnumerable<Cell> snake, IEnumerable<Cell> blocks, Cell? food,
             Direction heading, int score = 0, int turnCount = 0, GameStatus status = GameStatus.Playing,
-            CollisionReason collision = CollisionReason.None)
+            CollisionReason collision = CollisionReason.None, int clearedRowCount = 0)
         {
             Snake = snake.ToList().AsReadOnly();
             Blocks = blocks.ToList().AsReadOnly();
@@ -48,6 +50,7 @@ namespace Renga.Core
             Heading = heading;
             Score = score;
             TurnCount = turnCount;
+            ClearedRowCount = clearedRowCount;
             Status = status;
             Collision = collision;
         }
