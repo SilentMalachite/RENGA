@@ -257,16 +257,18 @@ return Deposited with cleared rows and score delta
 
 **Interfaces:** BoardView.Render(GameSnapshot snapshot)、RengaControllerはGameSessionを保持し読み取り専用の現在状態を公開する。
 
-- [ ] UI Toolkitで日本語のHUD（得点、行数、ターン、蛇長、固定可能数、状態、操作ヒント）と中央の盤面コンテナを定義する。盤面は12行×12セル、正方形を維持させる。
-- [ ] BoardViewは144個のセルを初期構築し、各セルのクラスをsnapshotで更新する。描画は上の行からy=11→0、x=0→11。ヘッド方向マーカー、保持胴体、固定候補、餌、ブロック、空きの状態を区別する。
-- [ ] RengaControllerの初期化でGameSessionを生成し、描画を1回呼ぶ。スナップショット以外から盤面を推論しない。
-- [ ] Play Modeテストに MainScene_Renders144Cells、HUD_ReflectsInitialState、Board_CellMappingIsCorrect を追加し、初期状態と座標原点を確認する。Coreのテストも再実行する。
-- [ ] Unity EditorでMainシーンにUIDocumentとPanelSettings、RengaControllerを接続し、シーンを保存する。1280×720とウィンドウリサイズで文字・盤面が見切れないこと、日本語文字が欠けないことを確認する。
-- [ ] 差分レビュー・実績更新。許可があればコミット。
+- [x] UI Toolkitで日本語のHUD（得点、行数、ターン、蛇長、固定可能数、状態、操作ヒント）と中央の盤面コンテナを定義する。盤面は12行×12セル、正方形を維持させる。
+- [x] BoardViewは144個のセルを初期構築し、各セルのクラスをsnapshotで更新する。描画は上の行からy=11→0、x=0→11。ヘッド方向マーカー、保持胴体、固定候補、餌、ブロック、空きの状態を区別する。
+- [x] RengaControllerの初期化でGameSessionを生成し、描画を1回呼ぶ。スナップショット以外から盤面を推論しない。
+- [x] Play Modeテストに MainScene_Renders144Cells、HUD_ReflectsInitialState、Board_CellMappingIsCorrect を追加し、初期状態と座標原点を確認する。Coreのテストも再実行する。
+- [x] Unity EditorでMainシーンにUIDocumentとPanelSettings、RengaControllerを接続し、シーンを保存する。1280×720とウィンドウリサイズで文字・盤面が見切れないこと、日本語文字が欠けないことを確認する。
+- [x] 差分レビュー・実績更新。許可があればコミット。
 
 **受入条件:** Unity上に正しい初期盤面・HUDが表示され、固定候補を色以外でも識別できる。
 
-**実績:** 未着手。
+**実績:** 2026-12-31 MainシーンにUIDocument、RengaPanelSettings、RengaControllerを接続。Renga.tssでUnity標準テーマを読み込み、OSの日本語フォントを使用（フォント同梱なし）。初回のPlay Modeでレイアウト2件が失敗。PanelSettingsの参照をシーンに保存し直し、Edit Mode 22/22、Play Mode 4/4成功。固定候補の斜線と固定後の描画更新も検証。最終コンソールはエラー・警告とも0件。macOSのGameビューで1280×720と639×377の盤面・日本語HUDを確認。Windowsは未確認。操作はM5で接続。
+
+**M4 表示修正:** macOSでヒラギノ使用時に日本語の文字間隔と折り返しが崩れる現象を再現。画面内の文字描画をStandardに指定し、説明文の高さと全ラベルの表示範囲を確認する回帰テストを追加。Edit Mode 22/22、Play Mode 5/5成功。726×468と2560×1440で表示を確認し、再生し直しても正常。最終コンソールのエラー・警告は0件。
 
 ## M5 — 入力・終了・リスタート
 
@@ -323,7 +325,7 @@ CodexでUnityプロジェクトのルートを開き、次のように依頼す�
 | M0 基盤 | 完了（c20fa40） |
 | M1 盤面・初期化 | 完了（6e2c0a4） |
 | M2 移動・成長・衝突 | 完了（1cbfb4d） |
-| M3 固定・列消去 | 完了（確認待ち） |
-| M4 UI表示 | 未着手 |
+| M3 固定・列消去 | 完了（fb6e0a7） |
+| M4 UI表示 | 完了（確認待ち） |
 | M5 入力・終了・再開 | 未着手 |
 | M6 ビルド・検証 | 未着手 |
